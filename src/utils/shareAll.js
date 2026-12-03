@@ -15,7 +15,7 @@
 // with the hub roster in noodle_games/src/data/games.js.
 const GAMES = [
   { id: 'pathways', label: 'Pathways' },
-  { id: 'sprout', label: 'Sprout' },
+  { id: 'sprout', label: 'Quill' },
   { id: 'chainlink', label: 'Chain Link' },
   { id: 'sequence', label: 'Sequence' },
   { id: 'knot', label: 'Knot' },
