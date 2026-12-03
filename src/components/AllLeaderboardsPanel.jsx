@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchTodayBoard, submitScore, wouldQualify, findMyRow, LEADERBOARD_SIZE, getSavedInitials, saveInitials } from '../utils/leaderboard';
 import { leaderboardGameId, toLeaderboardScore } from '../utils/leaderboardScore';
 import { IconClose, IconSparkle } from './Icons';
@@ -52,13 +52,11 @@ export default function AllLeaderboardsPanel({ dateKey, resultsByDifficulty, onC
 
   const qualifying = DIFFICULTIES.filter(qualifiesFor);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (initials.length < 2 || submitting) return;
+  const submitWith = async (ini) => {
     setSubmitting(true);
     const nextOutcomes = {};
     for (const d of qualifying) {
-      const result = await submitScore(leaderboardGameId(d), { ...pendingFor(d), initials });
+      const result = await submitScore(leaderboardGameId(d), { ...pendingFor(d), initials: ini });
       if (result.error) {
         console.error(`submitScore failed for ${d}:`, result.error);
         nextOutcomes[d] = 'error';
@@ -68,19 +66,48 @@ export default function AllLeaderboardsPanel({ dateKey, resultsByDifficulty, onC
     }
     setOutcomes((prev) => ({ ...prev, ...nextOutcomes }));
     setSubmitting(false);
-    saveInitials(initials);
-    setSavedInitials(initials);
+    saveInitials(ini);
+    setSavedInitials(ini);
     reload();
   };
 
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (initials.length < 2 || submitting) return;
+    submitWith(initials);
+  };
+
+  // Saved initials (shared noodle_initials cookie) skip the prompt: every
+  // qualifying difficulty posts straight away, "edit" stays available.
+  // Waits for all 3 boards so one submit covers every qualifying track.
+  const allLoaded = DIFFICULTIES.every((d) => boards[d]);
+  const autoSubmitted = useRef(false);
+  useEffect(() => {
+    if (!allLoaded || !savedInitials || qualifying.length === 0 || autoSubmitted.current) return;
+    autoSubmitted.current = true;
+    submitWith(savedInitials);
+  });
+
   // Not tied to a score submission — just changes what prefills next
   // time, same as every other game's panel.
-  const handleEditSave = (e) => {
+  // If today's scores are already posted, re-post them so the rows show
+  // the new initials too (needs submit_score to accept an equal score,
+  // see noodle_games/LEADERBOARD_DESIGN.md; harmless no-op otherwise).
+  const handleEditSave = async (e) => {
     e.preventDefault();
     if (initials.length < 2) return;
     saveInitials(initials);
     setSavedInitials(initials);
     setEditing(false);
+    const toRepost = DIFFICULTIES.filter((d) => {
+      const row = myRowFor(d);
+      return row && pendingFor(d) && row.initials !== initials;
+    });
+    if (toRepost.length === 0) return;
+    for (const d of toRepost) {
+      await submitScore(leaderboardGameId(d), { ...pendingFor(d), initials });
+    }
+    reload();
   };
 
   return (
@@ -109,7 +136,13 @@ export default function AllLeaderboardsPanel({ dateKey, resultsByDifficulty, onC
           </form>
         )}
 
-        {!editing && qualifying.length > 0 && (
+        {!editing && qualifying.length > 0 && savedInitials && (
+          <p className={styles.prompt}>
+            <IconSparkle size={14} /> Top {LEADERBOARD_SIZE} in {qualifying.map((d) => DIFF_LABEL[d]).join(' & ')}! Posting as <strong>{savedInitials}</strong>…
+          </p>
+        )}
+
+        {!editing && qualifying.length > 0 && !savedInitials && (
           <form className={styles.initialsForm} onSubmit={handleSubmit}>
             <p className={styles.prompt}>
               <IconSparkle size={14} /> Top {LEADERBOARD_SIZE} in {qualifying.map((d) => DIFF_LABEL[d]).join(' & ')}! Enter your initials (2-3 letters):
