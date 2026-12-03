@@ -1,46 +1,273 @@
 .container {
+  width: 100%;
   max-width: 480px;
   margin: 0 auto;
-  min-height: 100vh;
-  background-color: #0e0e0e;
-  background-image:
-    /* Strong diff-color spotlight from top */
-    radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--diff-color, #22c55e) 14%, transparent) 0%, transparent 55%),
-    /* Vignette, darker edges */
-    radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(0,0,0,0.55) 100%),
-    /* Dot grid */
-    radial-gradient(circle, rgba(255,255,255,0.08) 1.5px, transparent 1.5px);
-  background-size: auto, auto, 24px 24px;
+  padding: 0 16px 40px;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: 0;
-  transition: background-image 0.4s ease;
 }
 
-.loading {
+/* ── Header ─────────────────────────────────── */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.logoText {
+  color: var(--accent);
+}
+
+.puzzleNumber {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 22px;
+  padding: 0 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+
+.headerRight {
+  display: flex;
+  gap: 4px;
+}
+
+.iconButton {
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
-  font-size: 1.2rem;
-  color: #666;
-}
-
-.errorMessage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+  color: var(--text-secondary);
   font-size: 1.1rem;
-  color: #999;
-  text-align: center;
-  padding: 20px;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
+.iconButton:hover {
+  background: var(--surface-hover);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.statsIcon {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+/* ── Main ─────────────────────────────────────── */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  animation: fadeIn 0.4s ease;
+}
+
+/* ── Target word ──────────────────────────────── */
+.target {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0 4px;
+}
+
+.targetLabel {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--text-dim);
+}
+
+.targetWord {
+  display: flex;
+  gap: 5px;
+}
+
+.targetChip {
+  width: 30px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1.5px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.06);
+  color: var(--text);
+  font-family: 'Fredoka', sans-serif;
+  font-weight: 600;
+  font-size: 1.05rem;
+  transition: background 0.3s, border-color 0.3s, color 0.3s;
+}
+
+.targetChipDone {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* ── Status bar ───────────────────────────────── */
+.statusBar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 2px 4px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.statDivided {
+  padding-left: 14px;
+  border-left: 1px solid var(--border);
+}
+
+.statLabel {
+  font-size: 0.58rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
+}
+
+.statValue {
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  line-height: 1;
+}
+
+.movesValue {
+  color: var(--accent);
+  display: inline-block;
+  animation: tick 0.22s ease-out;
+}
+
+.overPar { color: #fb923c; }
+
+.timeValue {
+  font-size: 1rem;
+  font-weight: 700;
+  padding-top: 3px;
+}
+
+.timerPaused {
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes tick {
+  0%   { transform: translateY(-3px); opacity: 0.4; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.actionButton {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  color: var(--text-secondary);
+  transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .actionButton:not(:disabled):hover {
+    background: var(--surface-hover);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
+.actionButton:not(:disabled):active { transform: scale(0.92); }
+
+.actionButton:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ── Hint text ────────────────────────────────── */
+.hint {
+  margin-top: 12px;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  text-align: center;
+  line-height: 1.5;
+}
+
+/* ── No puzzle ────────────────────────────────── */
+.noPuzzle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.noPuzzleEmoji {
+  display: flex;
+  justify-content: center;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+
+.muted {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+/* ── Footer ───────────────────────────────────── */
 .footer {
   margin-top: auto;
   padding: 20px 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -87,7 +314,7 @@
 
 .footerPrivacy {
   font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.35);
+  color: var(--text-dim);
   text-decoration: underline;
   text-underline-offset: 2px;
   transition: opacity 0.15s;
@@ -99,13 +326,5 @@
 
 .footerCopy {
   font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.35);
+  color: var(--text-dim);
 }
-
-@media (max-width: 480px) {
-  .container {
-    max-width: 100%;
-  }
-}
-
-

@@ -1,75 +1,140 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useGameState, getAllDifficultyResults } from './hooks/useGameState';
+import { useState, useEffect } from 'react';
+import { useGameState } from './hooks/useGameState';
 import { useStats } from './hooks/useStats';
-import Header from './components/Header';
-import GameBoard from './components/GameBoard';
-import ResultScreen from './components/ResultScreen';
+import Board from './components/Board';
+import WinScreen from './components/WinScreen';
 import HowToPlay from './components/HowToPlay';
 import StatsScreen from './components/StatsScreen';
-import AllLeaderboardsPanel from './components/AllLeaderboardsPanel';
+import LeaderboardPanel from './components/LeaderboardPanel';
 import styles from './App.module.css';
+import { GameLogo } from './components/GameLogo';
 import { NoodleLogoIcon } from './components/NoodleLogo';
-import { IconCheckmark, IconShare } from './components/Icons';
-import { getCompletedTodayCount, buildShareAllText, copyToClipboard, TOTAL_GAMES } from './utils/shareAll';
-import { toLeaderboardScore, leaderboardGameId } from './utils/leaderboardScore';
+import { recordTodayShare, getCompletedTodayCount, buildShareAllText, TOTAL_GAMES } from './utils/shareAll';
+import { toLeaderboardScore } from './utils/leaderboardScore';
 import { fetchTodayBoard, findMyRow, wouldQualify } from './utils/leaderboard';
+import { IconCheckmark, IconShare, IconLeaderboard, IconUndo, IconReset, IconSwipe } from './components/Icons';
 
-const HOW_TO_PLAY_KEY = 'odd-one-out-how-to-play-seen';
-const DIFFICULTIES = ['easy', 'medium', 'hard'];
+const HOW_TO_PLAY_KEY = 'tumble-how-to-play-seen';
+const KEY_DIRS = {
+  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+  w: 'up', s: 'down', a: 'left', d: 'right',
+};
 
 export default function App() {
-  const gameState = useGameState();
-  const statsHook = useStats();
+  const {
+    puzzle,
+    dateKey,
+    puzzleNumber,
+    initialized,
+    model,
+    tiles,
+    move,
+    selected,
+    setSelected,
+    undo,
+    reset,
+    canUndo,
+    moves,
+    stars,
+    lastMove,
+    win,
+    gameStatus,
+    elapsedSeconds,
+    timerRunning,
+    generateShareText,
+  } = useGameState();
+
+  const { stats, parPct, recordGame } = useStats();
+
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
-  const [resultDismissed, setResultDismissed] = useState(false);
+  const [winDismissed, setWinDismissed] = useState(false);
+  // Let the solved row light up before the result card covers it. A game
+  // that was already won on load (no lastMove) shows the card right away.
+  const [winReady, setWinReady] = useState(false);
+  useEffect(() => {
+    if (gameStatus !== 'won') return;
+    const t = setTimeout(() => setWinReady(true), lastMove ? 1300 : 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameStatus]);
   const [shareAllCount, setShareAllCount] = useState(0);
   const [shareAllCopied, setShareAllCopied] = useState(false);
   const currentYear = new Date().getFullYear();
 
   useEffect(() => {
-    setShareAllCount(getCompletedTodayCount(gameState.dateKey));
-  }, [gameState.gameStatus, gameState.dateKey]);
+    try {
+      if (!localStorage.getItem(HOW_TO_PLAY_KEY)) setShowHowToPlay(true);
+    } catch {}
+  }, []);
 
-  // Auto-opens the combined leaderboard (initials prompt included) a
-  // beat after finishing all 3 difficulties for the day, instead of
-  // making the player click "today's leaderboard" to find out they
-  // made the cut. Gated on allCompleted, not just a single win — this
-  // game has 3 separate leaderboard tracks (one per difficulty), and
-  // finishing just one used to be enough to get a submission chance
-  // on ITS board; now all 3 have to be done first, and whichever of
-  // them were wins get checked together in one combined step (see
-  // AllLeaderboardsPanel), since the per-difficulty tabs lock once
-  // played and there's no way back to submit one individually later.
+  const dismissHowToPlay = () => {
+    setShowHowToPlay(false);
+    try { localStorage.setItem(HOW_TO_PLAY_KEY, '1'); } catch {}
+  };
+
   useEffect(() => {
-    if (!statsHook.allCompleted) return;
-    const dateKey = gameState.dateKey;
+    if (gameStatus === 'won') {
+      recordGame(dateKey, { moves, par: puzzle.par, seconds: elapsedSeconds });
+      recordTodayShare('tumble', dateKey, generateShareText());
+    }
+  }, [gameStatus]);
+
+  // Auto-opens the leaderboard (initials prompt included) a beat after
+  // a qualifying win, instead of making the player click "today's
+  // leaderboard" to find out they made the cut.
+  useEffect(() => {
+    if (gameStatus !== 'won') return;
     const t = setTimeout(() => {
-      const results = getAllDifficultyResults(dateKey);
-      const checks = DIFFICULTIES.map(async (d) => {
-        const result = results[d];
-        if (!result || result.gameStatus !== 'won' || result.elapsedMs == null) return false;
-        const gameId = leaderboardGameId(d);
-        const board = await fetchTodayBoard(gameId, dateKey);
-        if (!board.config || findMyRow(gameId, board.rows)) return false;
-        const pending = toLeaderboardScore(result.elapsedMs);
-        return wouldQualify(pending.score, board.rows, board.config);
+      const pending = toLeaderboardScore(moves, elapsedSeconds);
+      fetchTodayBoard('tumble', dateKey).then((board) => {
+        if (!board.config) return;
+        if (findMyRow('tumble', board.rows)) return;
+        if (wouldQualify(pending.score, board.rows, board.config)) {
+          setShowLeaderboard(true);
+        }
       });
-      Promise.all(checks).then((qualifies) => {
-        if (qualifies.some(Boolean)) setShowLeaderboard(true);
-      });
-    }, 2000);
+    }, 3200);
     return () => clearTimeout(t);
-  }, [statsHook.allCompleted, gameState.dateKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameStatus]);
+
+  // Arrow keys / WASD. Ignored while a modal is open or when typing.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (showHowToPlay || showStats || showLeaderboard) return;
+      if (e.target instanceof HTMLInputElement) return;
+      if (e.key === 'Escape') { setSelected(null); return; }
+      const dir = KEY_DIRS[e.key] || KEY_DIRS[e.key.toLowerCase?.()];
+      if (dir) { e.preventDefault(); move(dir); return; }
+      if (e.key === 'z' || e.key === 'Backspace') { e.preventDefault(); undo(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [move, undo, setSelected, showHowToPlay, showStats, showLeaderboard]);
+
+  useEffect(() => {
+    setShareAllCount(getCompletedTodayCount(dateKey));
+  }, [gameStatus, dateKey]);
 
   const handleShareAll = async () => {
-    const text = buildShareAllText(gameState.dateKey);
+    const text = buildShareAllText(dateKey);
     if (!text) return;
     if (navigator.share) {
       try { await navigator.share({ text }); return; } catch {}
     }
-    await copyToClipboard(text);
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
     setShareAllCopied(true);
     setTimeout(() => setShareAllCopied(false), 2500);
   };
@@ -94,104 +159,128 @@ export default function App() {
     </footer>
   );
 
-  useEffect(() => {
-    try {
-      if (!localStorage.getItem(HOW_TO_PLAY_KEY)) {
-        setShowHowToPlay(true);
-      }
-    } catch {}
-  }, []);
+  const Logo = () => (
+    <h1 className={styles.logo}>
+      <GameLogo />
+      <span className={styles.logoText}>Tumble</span>
+    </h1>
+  );
 
-  const dismissHowToPlay = () => {
-    setShowHowToPlay(false);
-    try {
-      localStorage.setItem(HOW_TO_PLAY_KEY, '1');
-    } catch {}
-  };
+  if (!initialized) return null;
 
-  const handlePlayAgain = () => {
-    // Switch to next available difficulty
-    const available = statsHook.getAvailableDifficulties();
-    if (available.length > 0) {
-      gameState.changeDifficulty(available[0]);
-    }
-  };
-
-  const handleRecordStats = useCallback((won) => {
-    statsHook.recordGame(won, gameState.difficulty);
-  }, [statsHook.recordGame, gameState.difficulty]);
-
-  if (!gameState.initialized || !statsHook.initialized) {
-    return <div className={styles.loading}>Loading...</div>;
-  }
-
-  if (!gameState.puzzle) {
+  if (!puzzle) {
     return (
       <div className={styles.container}>
-        <div className={styles.errorMessage}>
-          No puzzle for today. Check back tomorrow!
+        <header className={styles.header}>
+          <div className={styles.headerLeft}><Logo /></div>
+        </header>
+        <div className={styles.noPuzzle}>
+          <span className={styles.noPuzzleEmoji}><IconSwipe size={44} /></span>
+          <p>No puzzle for today yet.</p>
+          <p className={styles.muted}>Check back tomorrow!</p>
         </div>
         {footer}
       </div>
     );
   }
 
-  const diffColor = { easy: '#22c55e', medium: '#f59e0b', hard: '#ef4444' }[gameState.difficulty];
-
   return (
-    <div className={styles.container} style={{ '--diff-color': diffColor }}>
-      <Header
-        onStatsClick={() => setShowStats(true)}
-        onHowToPlayClick={() => setShowHowToPlay(true)}
-        onLeaderboardClick={() => { if (statsHook.allCompleted) setShowLeaderboard(true); }}
-        leaderboardLocked={!statsHook.allCompleted}
-        difficulty={gameState.difficulty}
-        puzzleNumber={gameState.puzzleNumber}
-        onDifficultyChange={gameState.changeDifficulty}
-        playedToday={statsHook.playedToday}
-      />
+    <div className={styles.container}>
+      <header className={styles.header}>
+        <div className={styles.headerLeft}>
+          <Logo />
+          {puzzleNumber > 0 && <span className={styles.puzzleNumber}>#{puzzleNumber}</span>}
+        </div>
+        <div className={styles.headerRight}>
+          <button className={styles.iconButton} onClick={() => setShowLeaderboard(true)} aria-label="Leaderboard">
+            <IconLeaderboard size={20} />
+          </button>
+          <button className={styles.iconButton} onClick={() => setShowStats(true)} aria-label="Statistics">
+            <svg className={styles.statsIcon} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M4 20H20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              <rect x="6" y="11" width="2.8" height="7" rx="1" fill="currentColor" />
+              <rect x="10.6" y="7" width="2.8" height="11" rx="1" fill="currentColor" opacity="0.9" />
+              <rect x="15.2" y="4" width="2.8" height="14" rx="1" fill="currentColor" opacity="0.8" />
+            </svg>
+          </button>
+          <button className={styles.iconButton} onClick={() => setShowHowToPlay(true)} aria-label="How to play">?</button>
+        </div>
+      </header>
 
-      {gameState.gameStatus === 'playing' || resultDismissed ? (
-        <>
-          <GameBoard
-            key={gameState.difficulty}
-            words={gameState.words}
-            onSelectWord={gameState.selectWord}
-            guesses={gameState.guesses}
-            oddOne={gameState.puzzle.oddOne}
-            category={gameState.puzzle.category}
-          />
-        </>
-      ) : (
-        <ResultScreen
-          won={gameState.gameStatus === 'won'}
-          guesses={gameState.guesses}
-          puzzle={gameState.puzzle}
-          words={gameState.words}
-          shareText={gameState.generateShareText()}
-          allShareText={gameState.generateCombinedShareText(statsHook.playedToday)}
-          completedCount={statsHook.playedToday.length}
-          onPlayAgain={handlePlayAgain}
-          onRecordStats={handleRecordStats}
-          availableDifficulties={statsHook.getAvailableDifficulties()}
-          allCompleted={statsHook.allCompleted}
-          onDismiss={() => setResultDismissed(true)}
+      <main className={styles.main}>
+        <div className={styles.target} aria-label={`Spell ${puzzle.word} in any row`}>
+          <span className={styles.targetLabel}>Spell in a row</span>
+          <div className={styles.targetWord}>
+            {[...puzzle.word].map((ch, i) => (
+              <span key={i} className={`${styles.targetChip} ${win ? styles.targetChipDone : ''}`} style={{ transitionDelay: `${i * 60}ms` }}>{ch}</span>
+            ))}
+          </div>
+        </div>
+
+        <div className={styles.statusBar}>
+          <div className={styles.stat}>
+            <span className={styles.statLabel}>Moves</span>
+            <span className={`${styles.statValue} ${styles.movesValue} ${moves > puzzle.par ? styles.overPar : ''}`} key={moves}>{moves}</span>
+          </div>
+          <div className={`${styles.stat} ${styles.statDivided}`}>
+            <span className={styles.statLabel}>Par</span>
+            <span className={styles.statValue}>{puzzle.par}</span>
+          </div>
+          <div className={`${styles.stat} ${styles.statDivided}`}>
+            <span className={styles.statLabel}>Time</span>
+            <span className={`${styles.statValue} ${styles.timeValue} ${!timerRunning && gameStatus === 'playing' && moves > 0 ? styles.timerPaused : ''}`}>
+              {formatTime(elapsedSeconds)}
+            </span>
+          </div>
+          <div className={styles.actions}>
+            <button type="button" className={styles.actionButton} onClick={undo} disabled={gameStatus !== 'playing' || !canUndo} aria-label="Undo">
+              <IconUndo size={15} />
+            </button>
+            <button type="button" className={styles.actionButton} onClick={reset} disabled={gameStatus !== 'playing' || !canUndo} aria-label="Reset board">
+              <IconReset size={15} />
+            </button>
+          </div>
+        </div>
+
+        <Board
+          model={model}
+          tiles={tiles}
+          lastMove={lastMove}
+          win={win}
+          selected={selected}
+          gameStatus={gameStatus}
+          onMove={move}
+          onSelect={setSelected}
+        />
+
+        {gameStatus === 'playing' && (
+          <p className={styles.hint}>
+            Swipe a tile to slide it until it hits something. Or tap a tile and use the arrow keys.
+          </p>
+        )}
+      </main>
+
+      {gameStatus === 'won' && winReady && !winDismissed && (
+        <WinScreen
+          puzzle={puzzle}
+          puzzleNumber={puzzleNumber}
+          moves={moves}
+          stars={stars}
+          elapsedSeconds={elapsedSeconds}
+          generateShareText={generateShareText}
+          stats={stats}
+          parPct={parPct}
+          onDismiss={() => setWinDismissed(true)}
           onViewLeaderboard={() => setShowLeaderboard(true)}
         />
       )}
 
       {showHowToPlay && <HowToPlay onClose={dismissHowToPlay} />}
-      {showStats && (
-        <StatsScreen
-          stats={statsHook.stats}
-          winPct={statsHook.winPct}
-          onClose={() => setShowStats(false)}
-        />
-      )}
+      {showStats && <StatsScreen stats={stats} parPct={parPct} onClose={() => setShowStats(false)} />}
       {showLeaderboard && (
-        <AllLeaderboardsPanel
-          dateKey={gameState.dateKey}
-          resultsByDifficulty={getAllDifficultyResults(gameState.dateKey)}
+        <LeaderboardPanel
+          dateKey={dateKey}
+          pendingScore={gameStatus === 'won' ? toLeaderboardScore(moves, elapsedSeconds) : null}
           onClose={() => setShowLeaderboard(false)}
         />
       )}
@@ -199,4 +288,10 @@ export default function App() {
       {footer}
     </div>
   );
+}
+
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 }

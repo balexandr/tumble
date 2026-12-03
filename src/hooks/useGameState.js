@@ -1,292 +1,163 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import puzzles from '../data/puzzles.json';
-import { recordTodayShare } from '../utils/shareAll';
+import { slide, findWin, fromPuzzle } from '../utils/engine';
 
-const STORAGE_KEY = 'odd-one-out-game-state';
-const SHARE_RESULTS_KEY = 'odd-one-out-share-results';
-const EPOCH = '2026-05-28';
-const DIFFICULTY_ORDER = ['easy', 'medium', 'hard'];
-
-const DIFFICULTY_EMOJI = {
-  easy: '🟩',
-  medium: '🟨',
-  hard: '🟥',
-};
+const STORAGE_KEY = 'tumble-game-state';
+const EPOCH = '2026-12-03';
 
 function getTodayKey() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 }
 
-function loadDifficultyState(dateKey, difficulty) {
+// A save only carries over if the puzzle content still matches (Mirror's
+// stale-save lesson: never trust the date key alone).
+function contentFingerprint(p) {
+  return `${p.size}:${p.word}:${JSON.stringify(p.blocks)}:${JSON.stringify(p.tiles)}`;
+}
+
+function loadState(dateKey, fingerprint) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const saved = JSON.parse(raw);
-    if (saved.dateKey !== dateKey) return null;
-    return saved.difficulties?.[difficulty] ?? null;
-  } catch {
-    return null;
-  }
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (!saved || saved.dateKey !== dateKey || saved.fingerprint !== fingerprint) return null;
+    return saved;
+  } catch { return null; }
 }
 
-// Reads all 3 difficulties' results for today in one call, for the
-// combined "submit to every board you qualify for" leaderboard check
-// (App.jsx) that only runs once all 3 are done - that check needs
-// every difficulty's outcome and elapsed time at once, not just
-// whichever one is currently active in the hook above.
-export function getAllDifficultyResults(dateKey) {
-  const results = {};
-  for (const difficulty of DIFFICULTY_ORDER) {
-    const saved = loadDifficultyState(dateKey, difficulty);
-    results[difficulty] = saved && saved.gameStatus !== 'playing'
-      ? { gameStatus: saved.gameStatus, elapsedMs: saved.elapsedMs ?? null }
-      : null;
-  }
-  return results;
+function saveState(state) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
 }
 
-function saveDifficultyState(dateKey, difficulty, state) {
-  try {
-    let stored = { dateKey, difficulties: {} };
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed.dateKey === dateKey) {
-        stored = { dateKey, difficulties: { ...(parsed.difficulties || {}) } };
-      }
-    }
-    stored.difficulties[difficulty] = state;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
-  } catch {
-    // localStorage unavailable
-  }
-}
-
-function loadShareResults() {
-  try {
-    const raw = localStorage.getItem(SHARE_RESULTS_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveShareResults(value) {
-  try {
-    localStorage.setItem(SHARE_RESULTS_KEY, JSON.stringify(value));
-  } catch {
-    // localStorage unavailable
-  }
-}
-
-function formatDifficultyLabel(value) {
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-function buildShareEntry({ difficulty, gameStatus, guesses, words, puzzleNumber }) {
-  const difficultyLabel = formatDifficultyLabel(difficulty);
-  const statusIcon = gameStatus === 'won' ? '✅' : gameStatus === 'lost' ? '❌' : '⏳';
-  const summaryLine = `${DIFFICULTY_EMOJI[difficulty]} ${difficultyLabel} ${statusIcon}`;
-
-  return {
-    difficulty,
-    difficultyLabel,
-    statusIcon,
-    summaryLine,
-    text: `Odd One Out #${puzzleNumber}\n${summaryLine}`,
-  };
-}
+const pack = (tiles) => tiles.map((t) => [t.r, t.c]);
+const unpack = (start, rows) => start.map((t, i) => ({ ...t, r: rows[i][0], c: rows[i][1], dist: 0 }));
 
 export function useGameState() {
   const dateKey = getTodayKey();
-  const epochMs = new Date(`${EPOCH}T00:00:00Z`).getTime();
-  const todayMs = new Date(`${dateKey}T00:00:00Z`).getTime();
-  const puzzleNumber = Math.floor((todayMs - epochMs) / 86400000) + 1;
-  const [difficulty, setDifficulty] = useState('easy'); // 'easy' | 'medium' | 'hard'
-  const [puzzle, setPuzzle] = useState(null);
-  const [guesses, setGuesses] = useState([]);
-  const [gameStatus, setGameStatus] = useState('playing'); // 'playing' | 'won' | 'lost'
-  const [feedback, setFeedback] = useState(null); // 'correct' | 'incorrect' | null
-  const [showFeedback, setShowFeedback] = useState(false);
+  const puzzle = puzzles[dateKey] || null;
+  const puzzleNumber = Math.floor((new Date(dateKey) - new Date(EPOCH)) / 86400000) + 1;
+  const fingerprint = puzzle ? contentFingerprint(puzzle) : null;
+  const model = useMemo(() => (puzzle ? fromPuzzle(puzzle) : null), [puzzle]);
+
+  const [tiles, setTiles] = useState(() => model?.tiles || []);
+  const [history, setHistory] = useState([]);
+  const [moves, setMoves] = useState(0);
+  const [lastMove, setLastMove] = useState(null); // { id, dir, n, moved } drives the slide/land animation
+  const [selected, setSelected] = useState(null); // tile id the arrow keys move
+  const [gameStatus, setGameStatus] = useState('playing');
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [timerRunning, setTimerRunning] = useState(false);
   const [initialized, setInitialized] = useState(false);
-  const [words, setWords] = useState([]);
-  // Response-time leaderboard: a stopwatch started the moment this
-  // difficulty's words are actually on screen to pick from, read back
-  // at the instant of the click that decides the game. Not persisted
-  // across reloads — if the page reloads mid-decision the stopwatch
-  // just restarts, which is fine for a single-click game with no
-  // meaningful "paused" state to preserve.
-  const startTimeRef = useRef(null);
-  const [elapsedMs, setElapsedMs] = useState(null);
 
-  // Initialize state
+  const elapsedRef = useRef(0);
+  const nRef = useRef(0);
+
   useEffect(() => {
-    const puzzleData = puzzles[difficulty][dateKey];
-    if (!puzzleData) {
-      setInitialized(true);
-      return;
-    }
+    if (!timerRunning) return;
+    const id = setInterval(() => {
+      elapsedRef.current += 1;
+      setElapsedSeconds(elapsedRef.current);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [timerRunning]);
 
-    const saved = loadDifficultyState(dateKey, difficulty);
+  useEffect(() => {
+    if (!model) { setInitialized(true); return; }
+    const saved = loadState(dateKey, fingerprint);
     if (saved) {
-      setWords(saved.words);
-      setGuesses(saved.guesses);
-      setGameStatus(saved.gameStatus);
-      setFeedback(saved.feedback);
-      setShowFeedback(saved.gameStatus !== 'playing');
-      setPuzzle(puzzleData);
-      // Restore a finished difficulty's elapsed time too, not just null
-      // it out - needed so a score from earlier today (e.g. Easy, done
-      // before Medium/Hard) is still known once all 3 are complete and
-      // the combined leaderboard check runs (see getAllDifficultyResults
-      // below), even after switching away from this difficulty's tab.
-      setElapsedMs(saved.gameStatus !== 'playing' ? (saved.elapsedMs ?? null) : null);
-      if (saved.gameStatus === 'playing') startTimeRef.current = performance.now();
+      setTiles(unpack(model.tiles, saved.tiles));
+      setHistory(saved.history || []);
+      setMoves(saved.moves || 0);
+      setGameStatus(saved.gameStatus || 'playing');
+      elapsedRef.current = saved.elapsedSeconds || 0;
+      setElapsedSeconds(elapsedRef.current);
+      if (saved.gameStatus !== 'won' && saved.moves > 0) setTimerRunning(true);
     } else {
-      // Initialize fresh game
-      setWords(puzzleData.words);
-      setGuesses([]);
-      setGameStatus('playing');
-      setFeedback(null);
-      setShowFeedback(false);
-      setPuzzle(puzzleData);
-      setElapsedMs(null);
-      startTimeRef.current = performance.now();
+      setTiles(model.tiles);
     }
     setInitialized(true);
-  }, [difficulty, dateKey]);
-
-  // Persist state changes per difficulty
-  useEffect(() => {
-    if (!initialized || !puzzle) return;
-    saveDifficultyState(dateKey, difficulty, { words, guesses, gameStatus, feedback, elapsedMs });
-  }, [words, guesses, gameStatus, feedback, elapsedMs, initialized, difficulty, dateKey, puzzle]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateKey]);
 
   useEffect(() => {
-    if (!initialized || !puzzle || gameStatus === 'playing') return;
+    if (!initialized || !model) return;
+    saveState({ dateKey, fingerprint, tiles: pack(tiles), history, moves, gameStatus, elapsedSeconds });
+  }, [tiles, history, moves, gameStatus, elapsedSeconds, initialized, dateKey, fingerprint, model]);
 
-    const entry = buildShareEntry({
-      difficulty,
-      gameStatus,
-      guesses,
-      words,
-      puzzleNumber,
-    });
-
-    const shareResults = loadShareResults();
-    const todayResults = shareResults[dateKey] && typeof shareResults[dateKey] === 'object'
-      ? shareResults[dateKey]
-      : {};
-
-    shareResults[dateKey] = {
-      ...todayResults,
-      [difficulty]: entry,
-    };
-
-    saveShareResults(shareResults);
-
-    // Only counts toward the cross-game "Share all completed" tally
-    // once all 3 difficulties have a result, not after just one - this
-    // game is the only one in the suite with more than one puzzle per
-    // day, and finishing a single difficulty isn't "done for the day"
-    // the way finishing the one puzzle in every other game is.
-    const completed = DIFFICULTY_ORDER.filter((d) => shareResults[dateKey][d]);
-    if (completed.length < DIFFICULTY_ORDER.length) return;
-    const combinedLines = completed.map((d) => shareResults[dateKey][d].summaryLine).join('\n');
-    recordTodayShare('oddoneout', dateKey, `Odd One Out #${puzzleNumber}\n${combinedLines}`);
-  }, [initialized, puzzle, gameStatus, difficulty, guesses, words, puzzleNumber, dateKey]);
-
-  const selectWord = useCallback(
-    (index) => {
-      if (gameStatus !== 'playing') return;
-
-      const isCorrect = index === puzzle.oddOne;
-      const newGuess = {
-        index,
-        isCorrect,
-        word: words[index],
-      };
-
-      setGuesses([...guesses, newGuess]);
-      setFeedback(isCorrect ? 'correct' : 'incorrect');
-      setShowFeedback(true);
-
-      if (isCorrect) {
-        setGameStatus('won');
-        setElapsedMs(startTimeRef.current ? performance.now() - startTimeRef.current : null);
-      } else {
-        // One attempt per difficulty
-        setGameStatus('lost');
-      }
-    },
-    [gameStatus, puzzle, words, guesses]
+  const win = useMemo(
+    () => (model && tiles.length ? findWin(tiles, model.word, model.size) : null),
+    [model, tiles],
   );
 
-  const changeDifficulty = useCallback((newDifficulty) => {
-    setDifficulty(newDifficulty);
-  }, []);
+  useEffect(() => {
+    if (win && gameStatus === 'playing') {
+      setGameStatus('won');
+      setTimerRunning(false);
+    }
+  }, [win, gameStatus]);
+
+  // Slide one tile. Returns true if it moved; a blocked slide costs nothing.
+  const move = useCallback((dir, id = selected) => {
+    if (!model || gameStatus !== 'playing' || id == null) return false;
+    setSelected(id);
+    const { tiles: next, moved } = slide(tiles, id, dir, model.size, model.blocks);
+    nRef.current += 1;
+    setLastMove({ id, dir, n: nRef.current, moved });
+    if (!moved) return false;
+    setHistory((h) => [...h, pack(tiles)]);
+    setTiles(next);
+    setMoves((m) => m + 1);
+    setTimerRunning(true);
+    return true;
+  }, [model, tiles, gameStatus, selected]);
+
+  // Undo and reset never refund moves: the counter is every slide you made,
+  // otherwise undo-spam would make par free.
+  const undo = useCallback(() => {
+    if (gameStatus !== 'playing' || !history.length) return;
+    const prev = history[history.length - 1];
+    setHistory((h) => h.slice(0, -1));
+    setTiles(unpack(model.tiles, prev));
+    nRef.current += 1;
+    setLastMove({ dir: 'undo', n: nRef.current, moved: true });
+  }, [gameStatus, history, model]);
+
+  const reset = useCallback(() => {
+    if (gameStatus !== 'playing' || !history.length) return;
+    setHistory([]);
+    setTiles(model.tiles);
+    nRef.current += 1;
+    setLastMove({ dir: 'reset', n: nRef.current, moved: true });
+  }, [gameStatus, history, model]);
+
+  const stars = !puzzle ? 0 : moves <= puzzle.par ? 3 : moves <= puzzle.par + 3 ? 2 : 1;
 
   const generateShareText = useCallback(() => {
-    return buildShareEntry({
-      difficulty,
-      gameStatus,
-      guesses,
-      words,
-      puzzleNumber,
-    }).text;
-  }, [difficulty, gameStatus, guesses, words, puzzleNumber]);
-
-  const generateCombinedShareText = useCallback((completedDifficulties = []) => {
-    const currentEntry = buildShareEntry({
-      difficulty,
-      gameStatus,
-      guesses,
-      words,
-      puzzleNumber,
-    });
-
-    const shareResults = loadShareResults();
-    const todayResults = shareResults[dateKey] && typeof shareResults[dateKey] === 'object'
-      ? shareResults[dateKey]
-      : {};
-
-    const uniqueCompleted = Array.from(new Set(completedDifficulties));
-    const orderedCompleted = DIFFICULTY_ORDER.filter((d) => uniqueCompleted.includes(d));
-    const targetDifficulties = orderedCompleted.length > 0 ? orderedCompleted : [difficulty];
-
-    const entries = targetDifficulties
-      .map((d) => {
-        if (d === difficulty) return currentEntry;
-        return todayResults[d] || null;
-      })
-      .filter(Boolean);
-
-    if (entries.length <= 1) {
-      return currentEntry.text;
-    }
-
-    const combinedLines = entries.map((entry) => entry.summaryLine).join('\n');
-
-    return `Odd One Out #${puzzleNumber}\n${combinedLines}`;
-  }, [difficulty, gameStatus, guesses, words, puzzleNumber, dateKey]);
+    if (!puzzle || gameStatus !== 'won') return '';
+    const mm = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+    const ss = String(elapsedSeconds % 60).padStart(2, '0');
+    const starRow = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+    return `Tumble #${puzzleNumber} ${starRow}\n${moves} moves (par ${puzzle.par}) • ${mm}:${ss}`;
+  }, [puzzle, gameStatus, elapsedSeconds, puzzleNumber, moves, stars]);
 
   return {
     puzzle,
-    words,
-    guesses,
-    gameStatus,
-    feedback,
-    showFeedback,
-    initialized,
+    model,
     dateKey,
     puzzleNumber,
-    difficulty,
-    elapsedMs,
-    selectWord,
-    changeDifficulty,
+    initialized,
+    tiles,
+    move,
+    selected: gameStatus === 'playing' ? selected : null,
+    setSelected,
+    undo,
+    reset,
+    canUndo: history.length > 0,
+    moves,
+    stars,
+    lastMove,
+    win,
+    gameStatus,
+    elapsedSeconds,
+    timerRunning,
     generateShareText,
-    generateCombinedShareText,
   };
 }
