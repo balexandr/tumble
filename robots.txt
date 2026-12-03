@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://oddoneout.noodlegames.co/sitemap.xml
+Sitemap: https://tumble.noodlegames.co/sitemap.xml
