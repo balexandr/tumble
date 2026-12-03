@@ -90,24 +90,13 @@ export default function AllLeaderboardsPanel({ dateKey, resultsByDifficulty, onC
 
   // Not tied to a score submission — just changes what prefills next
   // time, same as every other game's panel.
-  // If today's scores are already posted, re-post them so the rows show
-  // the new initials too (needs submit_score to accept an equal score,
-  // see noodle_games/LEADERBOARD_DESIGN.md; harmless no-op otherwise).
-  const handleEditSave = async (e) => {
+  // Changes the saved initials used for the next win.
+  const handleEditSave = (e) => {
     e.preventDefault();
     if (initials.length < 2) return;
     saveInitials(initials);
     setSavedInitials(initials);
     setEditing(false);
-    const toRepost = DIFFICULTIES.filter((d) => {
-      const row = myRowFor(d);
-      return row && pendingFor(d) && row.initials !== initials;
-    });
-    if (toRepost.length === 0) return;
-    for (const d of toRepost) {
-      await submitScore(leaderboardGameId(d), { ...pendingFor(d), initials });
-    }
-    reload();
   };
 
   return (
