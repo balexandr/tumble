@@ -1,80 +1,140 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { key } from '../utils/engine';
 import styles from './Board.module.css';
 
-const SWIPE_PX = 18;
+const AXIS_LOCK_PX = 6;
+const GAP_PX = 6; // keep in sync with --gap in Board.module.css
 
-// Long slides take a little longer, but never feel sluggish.
-const slideMs = (dist) => Math.min(110 + dist * 45, 320);
-
-// Swipe a tile to slide it. A tap just selects it (arrow keys then move
-// it), and a swipe on empty board space moves whichever tile is selected.
-export default function Board({ model, tiles, lastMove, win, selected, gameStatus, onMove, onSelect }) {
-  const swipe = useRef(null);
+// Drag a letter along its row or column and drop it on any open cell.
+// Tap a letter to select it: dots show where it can go, tap a dot to move.
+export default function Board({ model, tiles, lastMove, win, selected, hint, reachOf, gameStatus, onDrop, onSelect }) {
   const { size, blocks, word } = model;
   const playing = gameStatus === 'playing';
+  const drag = useRef(null);
+  const [dragView, setDragView] = useState(null); // { id, dx, dy, target: [r, c] | null }
 
-  const begin = (e, id) => {
+  const active = dragView?.id ?? selected;
+  const reach = playing && active != null ? reachOf(active) : [];
+  const reachSet = new Set(reach.map(([r, c]) => key(r, c)));
+
+  const startDrag = (e, t) => {
     if (!playing) return;
-    if (id != null) onSelect(id);
-    swipe.current = { x: e.clientX, y: e.clientY, id: id ?? selected, fired: false };
+    e.stopPropagation();
+    onSelect(t.id);
+    const cell = e.currentTarget.getBoundingClientRect().width + GAP_PX;
+    const cells = reachOf(t.id);
+    const ext = { left: 0, right: 0, up: 0, down: 0 };
+    for (const [r, c] of cells) {
+      if (r === t.r && c < t.c) ext.left = Math.max(ext.left, t.c - c);
+      if (r === t.r && c > t.c) ext.right = Math.max(ext.right, c - t.c);
+      if (c === t.c && r < t.r) ext.up = Math.max(ext.up, t.r - r);
+      if (c === t.c && r > t.r) ext.down = Math.max(ext.down, r - t.r);
+    }
+    drag.current = { t, x: e.clientX, y: e.clientY, cell, ext, axis: null };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
-  const track = (e) => {
-    const s = swipe.current;
-    if (!s || s.fired || s.id == null) return;
-    const dx = e.clientX - s.x, dy = e.clientY - s.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return;
-    s.fired = true;
-    onMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'), s.id);
+
+  const moveDrag = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    let dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.axis) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < AXIS_LOCK_PX) return;
+      d.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+    }
+    if (d.axis === 'x') {
+      dx = Math.max(-d.ext.left * d.cell, Math.min(d.ext.right * d.cell, dx));
+      dy = 0;
+    } else {
+      dy = Math.max(-d.ext.up * d.cell, Math.min(d.ext.down * d.cell, dy));
+      dx = 0;
+    }
+    const sc = Math.round(dx / d.cell), sr = Math.round(dy / d.cell);
+    const target = sc || sr ? [d.t.r + sr, d.t.c + sc] : null;
+    d.target = target;
+    setDragView({ id: d.t.id, dx, dy, target });
   };
-  const end = () => { swipe.current = null; };
+
+  const endDrag = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.target) onDrop(d.t.id, d.target[0], d.target[1]);
+    setDragView(null);
+  };
 
   const winCells = new Set();
   if (win) for (let i = 0; i < word.length; i++) winCells.add(key(win.row, win.col + i));
-  const isUndo = lastMove && (lastMove.dir === 'undo' || lastMove.dir === 'reset');
+  const quick = lastMove && (lastMove.kind === 'undo' || lastMove.kind === 'reset');
+  const dropTarget = dragView?.target ? key(...dragView.target) : null;
+  const hintTarget = hint ? key(hint.r, hint.c) : null;
 
   return (
     <div className={styles.wrap}>
       <div
         className={`${styles.board} ${!playing ? styles.boardWon : ''}`}
         style={{ '--n': size }}
-        onPointerDown={(e) => begin(e, null)}
-        onPointerMove={track}
-        onPointerUp={end}
-        onPointerCancel={end}
+        onPointerDown={() => playing && onSelect(null)}
       >
         <div className={styles.field}>
           {Array.from({ length: size * size }, (_, i) => {
             const r = Math.floor(i / size), c = i % size;
-            return <div key={i} className={blocks.has(key(r, c)) ? styles.block : styles.well} />;
+            const k = key(r, c);
+            if (blocks.has(k)) return <div key={i} className={styles.block} />;
+            const canGo = reachSet.has(k);
+            return (
+              <div
+                key={i}
+                className={[
+                  styles.well,
+                  canGo ? styles.reach : '',
+                  k === dropTarget ? styles.dropTarget : '',
+                  k === hintTarget ? styles.hintTarget : '',
+                ].join(' ')}
+                onPointerDown={(e) => {
+                  if (!canGo || dragView) return;
+                  e.stopPropagation();
+                  onDrop(active, r, c);
+                }}
+              />
+            );
           })}
 
           {tiles.map((t) => {
+            const dragging = dragView?.id === t.id;
             const mine = lastMove && lastMove.id === t.id;
-            const ms = isUndo ? 220 : slideMs(t.dist || 0);
-            const landed = mine && lastMove.moved && t.dist > 0;
-            const bumped = mine && !lastMove.moved;
+            const landed = mine && lastMove.kind === 'drop' && !dragging;
+            const bumped = mine && lastMove.kind === 'blocked';
             const winIdx = winCells.has(key(t.r, t.c)) ? t.c - win.col : -1;
-            const anim = landed ? styles[`land_${lastMove.dir}`] : bumped ? styles[`bump_${lastMove.dir}`] : '';
+            const anim = landed ? styles.settle : bumped ? styles[`bump_${lastMove.dir}`] : '';
             return (
               <div
                 key={t.id}
                 role="button"
                 tabIndex={playing ? 0 : -1}
                 aria-label={`Tile ${t.ch}, row ${t.r + 1}, column ${t.c + 1}${selected === t.id ? ', selected' : ''}`}
-                className={`${styles.tile} ${selected === t.id ? styles.selected : ''}`}
-                style={{ '--r': t.r, '--c': t.c, transitionDuration: `${ms}ms` }}
-                onPointerDown={(e) => { e.stopPropagation(); begin(e, t.id); }}
-                onPointerMove={track}
-                onPointerUp={end}
-                onPointerCancel={end}
+                className={[
+                  styles.tile,
+                  selected === t.id ? styles.selected : '',
+                  dragging ? styles.dragging : '',
+                  hint?.id === t.id ? styles.hintTile : '',
+                ].join(' ')}
+                style={{
+                  '--r': t.r,
+                  '--c': t.c,
+                  '--dx': dragging ? `${dragView.dx}px` : '0px',
+                  '--dy': dragging ? `${dragView.dy}px` : '0px',
+                  transitionDuration: quick ? '220ms' : '200ms',
+                }}
+                onPointerDown={(e) => startDrag(e, t)}
+                onPointerMove={moveDrag}
+                onPointerUp={endDrag}
+                onPointerCancel={endDrag}
                 onFocus={() => playing && onSelect(t.id)}
               >
                 <div
                   key={anim ? `${t.id}-${lastMove.n}` : t.id}
                   className={`${styles.face} ${anim} ${winIdx >= 0 ? styles.win : ''}`}
-                  style={{ animationDelay: winIdx >= 0 ? `${200 + winIdx * 90}ms` : landed ? `${Math.round(ms * 0.8)}ms` : '0ms' }}
+                  style={{ animationDelay: winIdx >= 0 ? `${200 + winIdx * 90}ms` : '0ms' }}
                 >
                   {t.ch}
                 </div>

@@ -12,7 +12,7 @@ import { NoodleLogoIcon } from './components/NoodleLogo';
 import { recordTodayShare, getCompletedTodayCount, buildShareAllText, TOTAL_GAMES } from './utils/shareAll';
 import { toLeaderboardScore } from './utils/leaderboardScore';
 import { fetchTodayBoard, findMyRow, wouldQualify } from './utils/leaderboard';
-import { IconCheckmark, IconShare, IconLeaderboard, IconUndo, IconReset, IconSwipe } from './components/Icons';
+import { IconCheckmark, IconShare, IconLeaderboard, IconUndo, IconReset, IconSwipe, IconBulb } from './components/Icons';
 
 const HOW_TO_PLAY_KEY = 'tumble-how-to-play-seen';
 const KEY_DIRS = {
@@ -28,7 +28,13 @@ export default function App() {
     initialized,
     model,
     tiles,
-    move,
+    drop,
+    step,
+    reachOf,
+    hint,
+    requestHint,
+    hintLoading,
+    hintsUsed,
     selected,
     setSelected,
     undo,
@@ -108,12 +114,13 @@ export default function App() {
       if (e.target instanceof HTMLInputElement) return;
       if (e.key === 'Escape') { setSelected(null); return; }
       const dir = KEY_DIRS[e.key] || KEY_DIRS[e.key.toLowerCase?.()];
-      if (dir) { e.preventDefault(); move(dir); return; }
+      if (dir) { e.preventDefault(); step(dir); return; }
+      if (e.key === 'h') { requestHint(); return; }
       if (e.key === 'z' || e.key === 'Backspace') { e.preventDefault(); undo(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [move, undo, setSelected, showHowToPlay, showStats, showLeaderboard]);
+  }, [step, undo, requestHint, setSelected, showHowToPlay, showStats, showLeaderboard]);
 
   useEffect(() => {
     setShareAllCount(getCompletedTodayCount(dateKey));
@@ -233,6 +240,9 @@ export default function App() {
             </span>
           </div>
           <div className={styles.actions}>
+            <button type="button" className={`${styles.actionButton} ${styles.hintButton} ${hintLoading ? styles.hintLoading : ''}`} onClick={requestHint} disabled={gameStatus !== 'playing' || !!hint} aria-label="Hint (adds one move)" title="Hint (+1 move)">
+              <IconBulb size={16} />
+            </button>
             <button type="button" className={styles.actionButton} onClick={undo} disabled={gameStatus !== 'playing' || !canUndo} aria-label="Undo">
               <IconUndo size={15} />
             </button>
@@ -248,14 +258,18 @@ export default function App() {
           lastMove={lastMove}
           win={win}
           selected={selected}
+          hint={hint}
+          reachOf={reachOf}
           gameStatus={gameStatus}
-          onMove={move}
+          onDrop={drop}
           onSelect={setSelected}
         />
 
         {gameStatus === 'playing' && (
           <p className={styles.hint}>
-            Swipe a tile to slide it until it hits something. Or tap a tile and use the arrow keys.
+            {hint
+              ? 'Hint: move the glowing letter to the ringed square (+1 move).'
+              : 'Drag a letter along its row or column, or tap it and tap a dot.'}
           </p>
         )}
       </main>
@@ -266,6 +280,7 @@ export default function App() {
           puzzleNumber={puzzleNumber}
           moves={moves}
           stars={stars}
+          hintsUsed={hintsUsed}
           elapsedSeconds={elapsedSeconds}
           generateShareText={generateShareText}
           stats={stats}

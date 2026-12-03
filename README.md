@@ -2,9 +2,9 @@
 
 **[tumble.noodlegames.co](https://tumble.noodlegames.co)** · part of [NoodleGames](https://noodlegames.co)
 
-A daily sliding word puzzle. Swipe a letter tile and it slides until it hits
-a wall, a block, or another tile. Get the day's word to read left to right in
-one row in as few moves as you can.
+A daily word puzzle. Drag a letter along its row or column and drop it on any
+open square (it can't pass blocks or other letters). Get the day's word to read
+left to right in one row in as few moves as you can. Hints cost one move.
 Par is the true minimum, found by search.
 
 ## Dev

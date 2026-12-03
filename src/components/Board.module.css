@@ -59,8 +59,8 @@
   width: calc((100% - (var(--n) - 1) * var(--gap)) / var(--n));
   aspect-ratio: 1;
   transform: translate(
-    calc(var(--c) * (100% + var(--gap))),
-    calc(var(--r) * (100% + var(--gap)))
+    calc(var(--c) * (100% + var(--gap)) + var(--dx, 0px)),
+    calc(var(--r) * (100% + var(--gap)) + var(--dy, 0px))
   );
   transition-property: transform;
   transition-timing-function: cubic-bezier(0.22, 0.9, 0.28, 1);
@@ -71,6 +71,60 @@
 }
 
 .tile:active { cursor: grabbing; }
+
+/* While dragging the tile tracks the finger exactly: no transition lag. */
+.dragging {
+  transition: none !important;
+  z-index: 3;
+}
+
+.dragging .face {
+  transform: translateY(-6px) scale(1.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 0 0 2.5px var(--accent),
+    0 8px 0 var(--tile-edge),
+    0 16px 28px rgba(0, 0, 0, 0.45);
+}
+
+/* Where the selected tile can go: a soft dot in each open cell. */
+.well { position: relative; }
+
+.reach { cursor: pointer; }
+
+.reach::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 22%;
+  height: 22%;
+  border-radius: 50%;
+  background: rgba(239, 68, 68, 0.45);
+  animation: dotIn 0.16s ease-out;
+}
+
+@keyframes dotIn { from { transform: scale(0); opacity: 0; } }
+
+.dropTarget {
+  box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.7), inset 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+/* Hint: the tile to move pulses, its destination gets a ring. */
+.hintTile .face {
+  animation: hintPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes hintPulse {
+  0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 0 0 2.5px #fbbf24, 0 4px 0 var(--tile-edge); }
+  50%      { box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 0 0 5px rgba(251,191,36,0.55), 0 4px 0 var(--tile-edge); }
+}
+
+.hintTarget {
+  box-shadow: inset 0 0 0 2px #fbbf24, inset 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+.hintTarget::after { background: #fbbf24; }
 
 /* Selected tile: lifted, red ring. Sits above neighbors while sliding. */
 .selected { z-index: 2; }
@@ -112,23 +166,13 @@
   transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
 }
 
-/* Landing: a quick squash against whatever stopped the tile. The origin
-   sits on the impact side so it compresses into the wall, not the middle. */
-.land_left, .land_right, .land_up, .land_down {
-  animation-duration: 190ms;
-  animation-timing-function: ease-out;
-  animation-fill-mode: backwards;
-}
-.land_left  { transform-origin: left center;   animation-name: squashX; }
-.land_right { transform-origin: right center;  animation-name: squashX; }
-.land_up    { transform-origin: center top;    animation-name: squashY; }
-.land_down  { transform-origin: center bottom; animation-name: squashY; }
+/* Drop: a small settle as the tile seats into its cell. */
+.settle { animation: settle 200ms ease-out; }
 
-@keyframes squashX {
-  35%  { transform: translateY(-4px) scale(0.88, 1.06); }
-}
-@keyframes squashY {
-  35%  { transform: translateY(-4px) scale(1.06, 0.88); }
+@keyframes settle {
+  0%   { transform: translateY(-6px) scale(1.04); }
+  60%  { transform: translateY(-1px) scale(0.97); }
+  100% { transform: translateY(-2px) scale(1); }
 }
 
 /* Blocked: the tile leans into whatever is in the way and springs back. */
@@ -172,6 +216,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tile { transition-duration: 0ms !important; }
-  .land_left, .land_right, .land_up, .land_down,
+  .settle, .hintTile .face,
   .bump_left, .bump_right, .bump_up, .bump_down { animation: none; }
 }

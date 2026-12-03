@@ -3,14 +3,15 @@
 //
 //   node scripts/generate-puzzles.mjs --from=2026-12-03 --to=2028-03-31
 //
-// Every board is solved exactly (A*, scripts/fast-solver.mjs) and later
+// Every board is solved exactly (A*, src/utils/fastSolve.js) and later
 // re-solved by scripts/validate.mjs with the game's own engine, so `par` is
-// the true minimum, never a guess. One tile slides per move.
+// the true minimum, never a guess. One move = drag one tile anywhere
+// along its row or column.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findWin } from '../src/utils/engine.js';
-import { fastSolve } from './fast-solver.mjs';
+import { fastSolve } from '../src/utils/fastSolve.js';
 import { WORDS_4, WORDS_5, WORDS_6 } from './words.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -23,13 +24,13 @@ const TO = args.to || '2028-03-31';
 // Day-of-week ramp, suite convention (Monday easy, Sunday boss).
 // 0 = Sunday.
 const WEEKLY = {
-  1: { size: 5, len: 4, decoys: 0, blocks: [2, 3], par: [4, 5] },
-  2: { size: 5, len: 4, decoys: 1, blocks: [2, 3], par: [5, 6] },
-  3: { size: 5, len: 5, decoys: 0, blocks: [2, 3], par: [6, 7] },
-  4: { size: 5, len: 5, decoys: 1, blocks: [2, 4], par: [7, 8] },
-  5: { size: 6, len: 5, decoys: 1, blocks: [3, 4], par: [7, 9] },
-  6: { size: 6, len: 6, decoys: 1, blocks: [3, 5], par: [8, 10] },
-  0: { size: 6, len: 6, decoys: 2, blocks: [3, 5], par: [10, 12] },
+  1: { size: 5, len: 4, decoys: 0, blocks: [2, 3], par: [3, 4] },
+  2: { size: 5, len: 4, decoys: 1, blocks: [2, 3], par: [4, 5] },
+  3: { size: 5, len: 5, decoys: 0, blocks: [2, 3], par: [5, 6] },
+  4: { size: 5, len: 5, decoys: 1, blocks: [2, 4], par: [6, 7] },
+  5: { size: 6, len: 5, decoys: 1, blocks: [3, 4], par: [6, 8] },
+  6: { size: 6, len: 6, decoys: 1, blocks: [3, 5], par: [7, 9] },
+  0: { size: 6, len: 6, decoys: 2, blocks: [3, 5], par: [8, 10] },
 };
 const BANK = { 4: WORDS_4, 5: WORDS_5, 6: WORDS_6 };
 const WORD_COOLDOWN_DAYS = 120;

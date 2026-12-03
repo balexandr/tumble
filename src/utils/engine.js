@@ -47,26 +47,25 @@ export function tilt(tiles, dir, size, blocks) {
   return { tiles: tiles.map((t) => out.get(t.id)), moved };
 }
 
-// Slide ONE tile (by id) as far as it goes in `dir`. Every other tile and
-// block is an obstacle. This is the move the game actually uses; tilt()
-// above is kept only for reference. Returns { tiles, moved }.
-export function slide(tiles, id, dir, size, blocks) {
-  const [dr, dc] = DIRS[dir];
+// Cells a tile can be dropped on: any open cell along its row or column,
+// without passing through a block or another tile. Returns [[r, c], ...].
+export function reachable(tiles, id, size, blocks) {
   const taken = new Set(tiles.filter((t) => t.id !== id).map((t) => key(t.r, t.c)));
   const t = tiles.find((x) => x.id === id);
-  let r = t.r, c = t.c;
-  for (;;) {
-    const nr = r + dr, nc = c + dc;
-    if (nr < 0 || nc < 0 || nr >= size || nc >= size) break;
-    const k = key(nr, nc);
-    if (blocks.has(k) || taken.has(k)) break;
-    r = nr; c = nc;
+  const out = [];
+  for (const [dr, dc] of Object.values(DIRS)) {
+    let r = t.r + dr, c = t.c + dc;
+    while (r >= 0 && c >= 0 && r < size && c < size && !blocks.has(key(r, c)) && !taken.has(key(r, c))) {
+      out.push([r, c]);
+      r += dr; c += dc;
+    }
   }
-  const dist = Math.abs(r - t.r) + Math.abs(c - t.c);
-  return {
-    tiles: tiles.map((x) => (x.id === id ? { ...x, r, c, dist } : { ...x, dist: 0 })),
-    moved: dist > 0,
-  };
+  return out;
+}
+
+// Move one tile to (r, c). Caller must pass a cell from reachable().
+export function moveTo(tiles, id, r, c) {
+  return tiles.map((x) => (x.id === id ? { ...x, r, c } : x));
 }
 
 // The word must read left to right in consecutive cells of one row.
@@ -94,7 +93,8 @@ export function stateKey(tiles) {
   return Object.keys(byCh).sort().map((ch) => ch + byCh[ch].sort((a, b) => a - b).join('.')).join('|');
 }
 
-// Plain breadth-first search for the fewest single-tile slides. Exact but
+// Plain breadth-first search for the fewest moves (one move = one tile
+// dropped anywhere along its row or column). Exact but
 // only practical for short solutions; used by scripts/validate.mjs to
 // cross-check the A* solvers on small cases.
 export function solveBFS(tiles, word, size, blocks, maxDepth = 6) {
@@ -104,13 +104,12 @@ export function solveBFS(tiles, word, size, blocks, maxDepth = 6) {
   for (let depth = 1; depth <= maxDepth; depth++) {
     const next = [];
     for (const node of frontier) {
-      for (const t of node.tiles) for (const dir of Object.keys(DIRS)) {
-        const { tiles: nt, moved } = slide(node.tiles, t.id, dir, size, blocks);
-        if (!moved) continue;
+      for (const t of node.tiles) for (const [r, c] of reachable(node.tiles, t.id, size, blocks)) {
+        const nt = moveTo(node.tiles, t.id, r, c);
         const k = stateKey(nt);
         if (seen.has(k)) continue;
         seen.add(k);
-        const path = [...node.path, [t.id, dir]];
+        const path = [...node.path, [t.id, r, c]];
         if (findWin(nt, word, size)) return { par: depth, path };
         next.push({ tiles: nt, path });
       }
@@ -121,7 +120,7 @@ export function solveBFS(tiles, word, size, blocks, maxDepth = 6) {
   return null;
 }
 
-// Lower bound on moves left (see scripts/fast-solver.mjs for why it is
+// Lower bound on moves left (see src/utils/fastSolve.js for why it is
 // admissible): best word spot, each letter 0 on target / 1 same row or
 // column / 2 otherwise, duplicates assigned greedily-optimal by brute force.
 function lowerBound(tiles, word, size, blocks) {
@@ -155,8 +154,9 @@ function lowerBound(tiles, word, size, blocks) {
 // A* (consistent heuristic, so the first win popped is optimal). This is
 // the in-game / validator solver, written independently of the generator's
 // typed-array version.
-export function solve(tiles, word, size, blocks, maxDepth = 16) {
+export function solve(tiles, word, size, blocks, maxDepth = 16, maxExpand = Infinity) {
   if (findWin(tiles, word, size)) return { par: 0, path: [] };
+  let expanded = 0;
   const h0 = lowerBound(tiles, word, size, blocks);
   if (h0 > maxDepth) return null;
   const buckets = Array.from({ length: maxDepth + 1 }, () => []);
@@ -167,16 +167,16 @@ export function solve(tiles, word, size, blocks, maxDepth = 16) {
       const node = buckets[f].pop();
       if (bestG.get(stateKey(node.tiles)) < node.g) continue;
       if (findWin(node.tiles, word, size)) return { par: node.g, path: node.path };
-      for (const t of node.tiles) for (const dir of Object.keys(DIRS)) {
-        const { tiles: nt, moved } = slide(node.tiles, t.id, dir, size, blocks);
-        if (!moved) continue;
+      if (++expanded > maxExpand) return null;
+      for (const t of node.tiles) for (const [r, c] of reachable(node.tiles, t.id, size, blocks)) {
+        const nt = moveTo(node.tiles, t.id, r, c);
         const g = node.g + 1;
         const k = stateKey(nt);
         if (bestG.has(k) && bestG.get(k) <= g) continue;
         const nf = g + lowerBound(nt, word, size, blocks);
         if (nf > maxDepth) continue;
         bestG.set(k, g);
-        buckets[nf].push({ tiles: nt, g, path: [...node.path, [t.id, dir]] });
+        buckets[nf].push({ tiles: nt, g, path: [...node.path, [t.id, r, c]] });
       }
     }
   }

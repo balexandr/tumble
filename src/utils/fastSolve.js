@@ -1,5 +1,5 @@
-// Generator-only solver. Same rules as src/utils/engine.js (one tile slides
-// per move), over flat typed arrays. A* with an admissible, consistent
+// Fast solver, used by the generator and for in-game hints. Same rules as src/utils/engine.js (one move = drop
+// one tile anywhere along its row or column), over flat typed arrays. A* with an admissible, consistent
 // heuristic, so the first win found is the true minimum.
 //
 // Heuristic: pick the best row/column spot for the word; each word letter
@@ -14,7 +14,9 @@ function permutations(a) {
   return a.flatMap((x, i) => permutations([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p]));
 }
 
-export function fastSolve({ size, word, blocks, tiles }, maxDepth) {
+// opts.maxExpand caps work; opts.weight > 1 trades optimality for speed
+// (weighted A*, used only as a hint fallback, never for par).
+export function fastSolve({ size, word, blocks, tiles }, maxDepth, { maxExpand = 400000, weight = 1 } = {}) {
   const n = tiles.length;
   const L = word.length;
   const letters = tiles.map((t) => t.ch);
@@ -87,49 +89,54 @@ export function fastSolve({ size, word, blocks, tiles }, maxDepth) {
   };
 
   const occ = new Uint8Array(size * size);
-  const slidePos = (pos, i, dr, dc) => {
+  // All drops for tile i: every open cell along its row/column, stopping
+  // at the first block or tile in each direction.
+  const drops = (pos, i, out) => {
     occ.set(blocked);
     for (let j = 0; j < n; j++) if (j !== i) occ[pos[j]] = 1;
-    let r = Math.floor(pos[i] / size), c = pos[i] % size;
-    for (;;) {
-      const nr = r + dr, nc = c + dc;
-      if (nr < 0 || nc < 0 || nr >= size || nc >= size || occ[nr * size + nc]) break;
-      r = nr; c = nc;
+    const r0 = Math.floor(pos[i] / size), c0 = pos[i] % size;
+    out.length = 0;
+    for (const [, dr, dc] of DIRS) {
+      let r = r0 + dr, c = c0 + dc;
+      while (r >= 0 && c >= 0 && r < size && c < size && !occ[r * size + c]) {
+        out.push(r * size + c);
+        r += dr; c += dc;
+      }
     }
-    const p = r * size + c;
-    if (p === pos[i]) return null;
-    const out = Int16Array.from(pos);
-    out[i] = p;
     return out;
   };
+  const buf = [];
 
   const start = Int16Array.from(tiles.map((t) => t.r * size + t.c));
-  if (isWin(start)) return { par: 0, path: '' };
-  const h0 = h(start);
-  if (h0 > maxDepth) return null;
+  if (isWin(start)) return { par: 0, path: [] };
+  const hw = (pos) => Math.ceil(weight * h(pos));
+  const h0 = hw(start);
+  const fMax = Math.ceil(weight * maxDepth);
+  if (h0 > fMax) return null;
 
-  const buckets = Array.from({ length: maxDepth + 1 }, () => []);
+  const buckets = Array.from({ length: fMax + 1 }, () => []);
   const bestG = new Map([[keyOf(start), 0]]);
-  buckets[h0].push({ pos: start, g: 0, path: '' });
+  buckets[h0].push({ pos: start, g: 0, path: [] });
   let expanded = 0;
-  for (let f = h0; f <= maxDepth; f++) {
+  for (let f = h0; f <= fMax; f++) {
     const bucket = buckets[f];
     while (bucket.length) {
       const node = bucket.pop();
       if (bestG.get(keyOf(node.pos)) < node.g) continue;
       if (isWin(node.pos)) return { par: node.g, path: node.path, expanded };
-      if (++expanded > 400000) return null; // too deep to be a fun daily anyway
-      for (let i = 0; i < n; i++) for (const [name, dr, dc] of DIRS) {
-        const np = slidePos(node.pos, i, dr, dc);
-        if (!np) continue;
+      if (++expanded > maxExpand) return null;
+      for (let i = 0; i < n; i++) for (const p of drops(node.pos, i, buf).slice()) {
+        const np = Int16Array.from(node.pos);
+        np[i] = p;
         const g = node.g + 1;
         const k = keyOf(np);
         const prev = bestG.get(k);
         if (prev !== undefined && prev <= g) continue;
-        const nf = g + h(np);
-        if (nf > maxDepth) continue;
+        if (g > maxDepth) continue;
+        const nf = g + hw(np);
+        if (nf > fMax) continue;
         bestG.set(k, g);
-        buckets[nf].push({ pos: np, g, path: node.path + i + name });
+        buckets[nf].push({ pos: np, g, path: [...node.path, [i, Math.floor(p / size), p % size]] });
       }
     }
   }

@@ -224,6 +224,10 @@
 
 .actionButton:not(:disabled):active { transform: scale(0.92); }
 
+.hintButton { color: #fbbf24; }
+
+.hintLoading { animation: pulse 0.8s ease-in-out infinite; }
+
 .actionButton:disabled {
   opacity: 0.35;
   cursor: default;

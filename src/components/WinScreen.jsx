@@ -23,7 +23,7 @@ function formatTime(s) {
 
 const TITLES = { 3: 'Perfect', 2: 'Nicely done', 1: 'Solved' };
 
-export default function WinScreen({ puzzle, puzzleNumber, moves, stars, elapsedSeconds, generateShareText, stats, parPct, onDismiss, onViewLeaderboard }) {
+export default function WinScreen({ puzzle, puzzleNumber, moves, stars, hintsUsed, elapsedSeconds, generateShareText, stats, parPct, onDismiss, onViewLeaderboard }) {
   const [copied, setCopied] = useState(false);
   const [countdown, setCountdown] = useState(getTimeToMidnight());
   const [showContent, setShowContent] = useState(false);
@@ -71,7 +71,9 @@ export default function WinScreen({ puzzle, puzzleNumber, moves, stars, elapsedS
             ))}
           </span>
           <h2 className={styles.title}>{TITLES[stars]}</h2>
-          <p className={styles.subtitle}>Tumble #{puzzleNumber}: {puzzle.word}</p>
+          <p className={styles.subtitle}>
+            Tumble #{puzzleNumber}: {puzzle.word}{hintsUsed ? ` · ${hintsUsed} hint${hintsUsed > 1 ? 's' : ''}` : ''}
+          </p>
         </div>
 
         <div className={styles.metricsRow}>

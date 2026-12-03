@@ -20,13 +20,15 @@ slide-the-board puzzle called TILT (same reasoning as Realm avoiding
 
 - 5x5 board Monday-Thursday, 6x6 Friday-Sunday (a 6-letter word needs a
   6-wide row). A handful of letter tiles plus a few fixed blocks.
-- Swipe ONE tile (or tap it and use the arrow keys): it slides until it
-  hits a wall, a block, or another tile. Other tiles and blocks are the
-  stoppers you plan around.
-- Changed 2026-12-03, same day as the build: the first version tilted the
-  whole board so every tile moved at once (2048-style). User played it and
-  found it "way too chaotic". One-tile moves keep the same sliding feel but
-  make every move a deliberate choice.
+- Drag ONE letter along its row or column and drop it on any open square.
+  It can't pass through blocks or other letters. One drop = one move. Tap a
+  letter to see dots on every square it can reach; tap a dot to move there.
+- Movement history, all 2026-12-03 (launch day), driven by user playtests:
+  1. Whole-board tilt (every tile slides at once): "way too chaotic".
+  2. One tile slides until it hits something: "weird", and user failed
+     70+ tries on the day's puzzle. Too hard and unintuitive.
+  3. Current: drag-to-any-square. Intuitive, much easier; the puzzle is now
+     move order and routing around blocks/letters, plus a hint button.
 - Goal: get today's word to read left to right in any single row,
   consecutive cells. Columns do not count.
 - Duplicate letters (e.g. the two O's in NOODLE) are interchangeable.
@@ -51,18 +53,25 @@ slide-the-board puzzle called TILT (same reasoning as Realm avoiding
   the minimum solve. Reject: unsolvable, par below the weekday floor, or
   already solved at start.
 - Difficulty by weekday (suite convention), see WEEKLY in the script:
-  Mon 5x5 4-letter par 4-5; Tue +1 decoy par 5-6; Wed 5-letter par 6-7;
-  Thu +1 decoy par 7-8; Fri 6x6 5-letter par 7-9; Sat 6-letter par 8-10;
-  Sun 6-letter, 2 decoys, par 10-12. Random one-tile boards run long
-  (6-letter words typically 11-14), so the generator keeps the short ones.
+  Mon 5x5 4-letter par 3-4; Tue +1 decoy par 4-5; Wed 5-letter par 5-6;
+  Thu +1 decoy par 6-7; Fri 6x6 5-letter par 6-8; Sat 6-letter par 7-9;
+  Sun 6-letter, 2 decoys, par 8-10. Random boards need ~2 drops per letter,
+  so the generator keeps the friendlier ones.
 - If a word can't make a board in range, the generator tries up to 6 words.
 - Append-only generation (--to=), never rewrite a date that may have been
   played. Saved state carries a puzzle fingerprint (Mirror lesson).
-- Solvers: plain BFS ran out of memory on one-tile moves (branching ~20+),
+- Hints: bulb button, costs one move (so hints can't game the leaderboard),
+  one active hint at a time. Fast path: if the board is still on the stored
+  optimal line, the hint is the next stored step (instant). Otherwise a Web
+  Worker runs exact A* (20k expansions), then weighted A* (w=3, 30k), then
+  a one-move greedy lookahead that always answers (src/utils/greedyHint.js).
+  Stress test: 30 scrambled weekend boards solved by following hints only;
+  worst hint 2s (off main thread). Unbounded search OOMs on scrambled 6x6.
+- Solvers: plain BFS ran out of memory (branching ~20+),
   so both solvers are A* with an admissible, consistent lower bound: best
   word spot, each letter 0 if on its cell, 1 if it shares the row or column,
   2 otherwise (a slide changes one coordinate). Duplicate letters take the
-  cheapest assignment. The generator's scripts/fast-solver.mjs (typed
+  cheapest assignment. The generator's src/utils/fastSolve.js (typed
   arrays) and engine.js's solve() are written separately; both were
   cross-checked against plain BFS on 300 small boards with 0 mismatches.
   scripts/validate.mjs replays every stored solution and re-solves every
@@ -96,14 +105,14 @@ slide-the-board puzzle called TILT (same reasoning as Realm avoiding
 
 ## As built (2026-12-03)
 
-- Feel: tiles move by CSS transform only (GPU), duration scales with
-  distance (110ms + 45ms/cell, max 320ms), ease-out curve. On landing the
-  tile squashes into whatever stopped it. A blocked slide leans the tile
-  into the obstacle and springs back, costing no move. Selected tile lifts
-  with a red ring. Winning row lights up letter by letter,
+- Feel: the dragged letter tracks the finger 1:1 (axis-locked after 6px,
+  clamped to reachable squares), lifts with a red ring and shadow, and
+  snaps to the nearest square on release with a small settle. Blocked
+  arrow-key steps lean into the obstacle and cost nothing. Winning row lights up letter by letter,
   then the result card appears ~1.3s later. Respects reduced motion.
-- Input: swipe on a tile (fires past 18px, no need to lift); tap selects;
-  swipe on empty board moves the selected tile; arrow keys / WASD move the
-  selected tile; Tab cycles tiles; Esc deselects; Z/Backspace undo.
+- Input: drag a letter; tap a letter then tap a dot; arrow keys / WASD step
+  the selected letter one square (consecutive same-direction steps merge
+  into one move, so keyboard costs the same as a drag); Tab cycles letters;
+  H hint; Esc deselects; Z/Backspace undo.
 - Stats: played, at-par %, streak, star breakdown.
 - Leaderboard row: 'tumble', score = moves asc, tiebreak = seconds asc.
