@@ -53,10 +53,10 @@ slide-the-board puzzle called TILT (same reasoning as Realm avoiding
   the minimum solve. Reject: unsolvable, par below the weekday floor, or
   already solved at start.
 - Difficulty by weekday (suite convention), see WEEKLY in the script:
-  Mon 5x5 4-letter par 3-4; Tue +1 decoy par 4-5; Wed 5-letter par 5-6;
-  Thu +1 decoy par 6-7; Fri 6x6 5-letter par 6-8; Sat 6-letter par 7-9;
-  Sun 6-letter, 2 decoys, par 8-10. Random boards need ~2 drops per letter,
-  so the generator keeps the friendlier ones.
+  Mon 5x5 4-letter par 4-5; Tue +1 decoy par 5-6; Wed 5-letter par 6-7;
+  Thu +1 decoy par 7-8; Fri 6x6 5-letter par 7-9; Sat 6-letter par 8-10;
+  Sun 6-letter, 2 decoys, par 9-11. (Raised by one move per day on
+  2026-12-03 at user request, "a bit harder"; launch-day puzzle left as is.)
 - If a word can't make a board in range, the generator tries up to 6 words.
 - Append-only generation (--to=), never rewrite a date that may have been
   played. Saved state carries a puzzle fingerprint (Mirror lesson).
