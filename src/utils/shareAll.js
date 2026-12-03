@@ -22,7 +22,7 @@ const GAMES = [
   { id: 'zeroin', label: 'Zero In' },
   { id: 'realm', label: 'Realm' },
   { id: 'tandem', label: 'Tandem' },
-  { id: 'dial', label: 'Dial' },
+  { id: 'sway', label: 'Sway' },
   { id: 'tumble', label: 'Tumble' },
 ];
 
