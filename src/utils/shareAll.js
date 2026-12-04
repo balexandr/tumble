@@ -19,7 +19,7 @@ const GAMES = [
   { id: 'chainlink', label: 'Chain Link' },
   { id: 'sequence', label: 'Sequence' },
   { id: 'knot', label: 'Knot' },
-  { id: 'zeroin', label: 'Zero In' },
+  { id: 'hunch', label: 'Hunch' },
   { id: 'realm', label: 'Realm' },
   { id: 'tandem', label: 'Tandem' },
   { id: 'sway', label: 'Sway' },
