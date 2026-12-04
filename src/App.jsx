@@ -13,6 +13,7 @@ import { recordTodayShare, getCompletedTodayCount, buildShareAllText, TOTAL_GAME
 import { toLeaderboardScore } from './utils/leaderboardScore';
 import { fetchTodayBoard, findMyRow, wouldQualify } from './utils/leaderboard';
 import { IconCheckmark, IconShare, IconLeaderboard, IconUndo, IconReset, IconSwipe, IconBulb } from './components/Icons';
+import { recordHistory } from './lib/history';
 
 const HOW_TO_PLAY_KEY = 'tumble-how-to-play-seen';
 const KEY_DIRS = {
@@ -84,6 +85,7 @@ export default function App() {
     if (gameStatus === 'won') {
       recordGame(dateKey, { moves, par: puzzle.par, seconds: elapsedSeconds });
       recordTodayShare('tumble', dateKey, generateShareText());
+      recordHistory('tumble', 'won', toLeaderboardScore(moves, elapsedSeconds).scoreDisplay);
     }
   }, [gameStatus]);
 
