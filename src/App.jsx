@@ -19,6 +19,7 @@ import { recordHistory } from './lib/history';
 import { formatTime } from './utils/game';
 import { shareOrCopy } from './utils/share';
 import Presence from './components/Presence';
+import { haptic } from './utils/haptics';
 
 const HOW_TO_PLAY_KEY = 'tumble-how-to-play-seen';
 const KEY_DIRS = {
@@ -108,6 +109,7 @@ function Game({ dateKey }) {
     recordGame(dateKey, { moves, par: puzzle.par, seconds: elapsedSeconds });
     recordTodayShare('tumble', dateKey, generateShareText());
     recordHistory('tumble', 'won', toLeaderboardScore(moves, elapsedSeconds).scoreDisplay);
+    haptic('success');
     setAutoOpenLeaderboard(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameStatus, winHandled]);

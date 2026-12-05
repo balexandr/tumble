@@ -101,3 +101,23 @@ button {
   .presence[data-state="closing"] > * > * { animation-name: nmOverlayOut; }
   :where(button:not(:disabled)):active { scale: none; }
 }
+
+/* ── App feel (shared across NoodleGames, see noodle_games/APP_FEEL.md) ── */
+html, body {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, textarea, [contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+#root {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
