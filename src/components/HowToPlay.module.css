@@ -1,99 +1,4 @@
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.78);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 200;
-  padding: 20px;
-  animation: fadeInOverlay 0.2s ease;
-}
-
-.modal {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  padding: 28px 22px 22px;
-  max-width: 400px;
-  width: 100%;
-  animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
-  max-height: 90dvh;
-  overflow-y: auto;
-}
-
-.title {
-  font-size: 1.3rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  text-align: center;
-  margin-bottom: 4px;
-}
-
-.intro {
-  font-size: 0.84rem;
-  color: var(--text-secondary);
-  text-align: center;
-  margin-bottom: 20px;
-  font-weight: 500;
-}
-
-.steps {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-bottom: 20px;
-}
-
-.step {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-
-.stepIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  margin-top: 1px;
-  color: var(--accent);
-}
-
-.stepTitle {
-  font-size: 0.88rem;
-  font-weight: 700;
-  margin-bottom: 2px;
-}
-
-.stepDesc {
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-  line-height: 1.45;
-}
-
-/* Example grid */
-.example {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
-  margin-bottom: 20px;
-}
-
-.exampleLabel {
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-  margin-bottom: 10px;
-}
-
+/* Tutorial demos. Keyframes live here: CSS Modules rename them. */
 .demo {
   --gap: 4px;
   --cell: 34px;
@@ -101,27 +6,17 @@
   display: grid;
   grid-template-columns: repeat(4, var(--cell));
   gap: var(--gap);
-  width: max-content;
-  margin: 0 auto;
   padding: 6px;
   border-radius: 12px;
   background: #170f0f;
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
 }
 
-.demoWell, .demoBlock {
-  height: var(--cell);
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.03);
-}
+.demoWell, .demoBlock { height: var(--cell); border-radius: 7px; background: rgba(255, 255, 255, 0.03); }
+.demoBlock { background: linear-gradient(180deg, #3a2a2a 0%, #2a1e1e 100%); box-shadow: 0 2px 0 #120c0c; }
 
-.demoBlock {
-  background: linear-gradient(180deg, #3a2a2a 0%, #2a1e1e 100%);
-  box-shadow: 0 2px 0 #120c0c;
-}
-
-/* Hold, slide left, hold the solved row lit, then snap back and repeat. */
 .demoTile {
+  --step: calc(var(--cell) + var(--gap));
   position: absolute;
   top: 6px;
   left: 6px;
@@ -137,51 +32,95 @@
   background: var(--tile);
   color: var(--tile-ink);
   box-shadow: 0 3px 0 var(--tile-edge);
-  animation: demoSlide 3.2s cubic-bezier(0.22, 0.9, 0.28, 1) infinite;
+  transform: translate(calc(var(--from) * var(--step)), calc(var(--r) * var(--step)));
 }
 
-@keyframes demoSlide {
-  0%, 22% {
-    transform: translate(calc(var(--from) * (var(--cell) + var(--gap))), calc(var(--r) * (var(--cell) + var(--gap))));
-  }
-  36%, 88% {
-    transform: translate(calc(var(--to) * (var(--cell) + var(--gap))), calc(var(--r) * (var(--cell) + var(--gap))));
-    background: var(--tile);
-    color: var(--tile-ink);
-  }
-  48%, 84% {
-    background: var(--accent);
-    color: #fff;
-    box-shadow: 0 3px 0 #b91c1c;
-  }
-  100% {
-    transform: translate(calc(var(--from) * (var(--cell) + var(--gap))), calc(var(--r) * (var(--cell) + var(--gap))));
-  }
+/* Card 1: hold, slide, light the solved row, reset. */
+.slide { animation: slide 3.2s cubic-bezier(0.22, 0.9, 0.28, 1) infinite; }
+@keyframes slide {
+  0%, 22% { transform: translate(calc(var(--from) * var(--step)), calc(var(--r) * var(--step))); }
+  36%, 44% { transform: translate(calc(var(--to) * var(--step)), calc(var(--r) * var(--step))); background: var(--tile); color: var(--tile-ink); }
+  50%, 86% { transform: translate(calc(var(--to) * var(--step)), calc(var(--r) * var(--step))); background: var(--accent); color: #fff; box-shadow: 0 3px 0 #b91c1c; }
+  94%, 100% { transform: translate(calc(var(--from) * var(--step)), calc(var(--r) * var(--step))); }
 }
 
-.playButton {
-  width: 100%;
-  padding: 14px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 0.95rem;
+/* Card 2: slide toward the block, knock against it, stop. */
+.bump { animation: bump 3.2s var(--ease-out) infinite; }
+@keyframes bump {
+  0%, 20% { transform: translate(calc(var(--from) * var(--step)), calc(var(--r) * var(--step))); }
+  34% { transform: translate(calc(var(--to) * var(--step) - 6px), calc(var(--r) * var(--step))); }
+  40% { transform: translate(calc(var(--to) * var(--step) + 3px), calc(var(--r) * var(--step))); }
+  46%, 86% { transform: translate(calc(var(--to) * var(--step)), calc(var(--r) * var(--step))); }
+  94%, 100% { transform: translate(calc(var(--from) * var(--step)), calc(var(--r) * var(--step))); }
+}
+
+/* Card 3: move counter ticks to par, star pops, hint costs one. */
+.parDemo { position: relative; display: flex; gap: 14px; align-items: center; }
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+}
+.statLabel { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); }
+.digits {
+  height: 2rem;
+  overflow: hidden;
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: 2rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.digitReel {
+  display: block;
+  width: 1ch;
+  word-break: break-all;
+  white-space: normal;
+  word-spacing: 1ch;
+  animation: reel 4s steps(1) infinite;
+}
+@keyframes reel {
+  0% { transform: translateY(0); }
+  15% { transform: translateY(-2rem); }
+  30% { transform: translateY(-4rem); }
+  45%, 100% { transform: translateY(-6rem); }
+}
+.parStar {
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  margin-left: -15px;
+  display: flex;
+  color: #fbbf24;
+  filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.6));
+  animation: star 4s var(--ease-spring) infinite both;
+}
+@keyframes star {
+  0%, 48% { transform: scale(0) rotate(-40deg); opacity: 0; }
+  56%, 90% { transform: none; opacity: 1; }
+  100% { transform: scale(0.6); opacity: 0; }
+}
+.bulb {
+  position: absolute;
+  bottom: -30px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
   font-weight: 700;
-  border-radius: var(--radius-md);
-  transition: background 0.15s, transform 0.1s;
-  box-shadow: 0 2px 8px var(--accent-glow);
+  color: #fbbf24;
+  white-space: nowrap;
 }
 
-.playButton:hover { background: var(--accent-hover); }
-.playButton:active { transform: scale(0.98); }
+.still {}
 
-/* Keyframes live here, not in index.css: CSS Modules rename animation
-   names, so a global @keyframes would never match. */
-@keyframes fadeInOverlay {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(30px) scale(0.97); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+@media (prefers-reduced-motion: reduce) {
+  .slide, .bump, .digitReel, .parStar { animation: none; }
 }

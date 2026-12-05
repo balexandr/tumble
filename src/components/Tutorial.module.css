@@ -1,0 +1,132 @@
+/* Shared tutorial shell, see noodle_games/TUTORIAL_DESIGN.md. Themes from
+   each game's variables; fallbacks cover Hunch's different names. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--tutorial-overlay, rgba(0, 0, 0, 0.72));
+}
+
+.modal {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  padding: 18px 0 18px;
+  border-radius: var(--radius-xl, 22px);
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--surface));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+}
+
+.close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--text-secondary, var(--text-muted));
+  background: transparent;
+}
+
+.track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.track::-webkit-scrollbar { display: none; }
+
+.card {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  padding: 26px 22px 0;
+  text-align: center;
+}
+
+.stage {
+  height: 176px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+  border-radius: 16px;
+  background: var(--surface2, var(--surface));
+  border: 1px solid var(--border);
+  overflow: hidden;
+  position: relative;
+}
+
+.title {
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin-bottom: 6px;
+}
+
+.text {
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--text-secondary, var(--text-muted));
+  min-height: 2.9em;
+  text-wrap: balance;
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: 14px 0 12px;
+}
+
+.dot {
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  background: none;
+  position: relative;
+}
+.dot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  translate: -50% -50%;
+  background: var(--text-dim, var(--text-muted));
+  opacity: 0.45;
+  transition: width 0.3s var(--ease-out), opacity 0.3s, background 0.3s;
+}
+.dotOn::after { width: 20px; opacity: 1; background: var(--accent); }
+
+.cta {
+  display: block;
+  width: calc(100% - 44px);
+  margin: 0 auto;
+  padding: 15px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cta:hover { background: var(--accent-hover, var(--accent)); }
+  .close:hover { color: var(--text); }
+}
