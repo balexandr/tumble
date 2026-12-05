@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useGameState } from './hooks/useGameState';
 import { useStats } from './hooks/useStats';
+import { useReplay } from './hooks/useReplay';
 import { useTodayKey } from './hooks/useTodayKey';
 import Board from './components/Board';
 import WinScreen from './components/WinScreen';
@@ -62,6 +63,8 @@ function Game({ dateKey }) {
   } = useGameState(dateKey);
 
   const { stats, parPct, recordGame } = useStats(dateKey);
+  const replay = useReplay(model, puzzle?.solution);
+  const missedPar = gameStatus === 'won' && puzzle && moves > puzzle.par;
 
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [showStats, setShowStats] = useState(false);
@@ -119,13 +122,21 @@ function Game({ dateKey }) {
         if (!board.config) return;
         if (findMyRow('tumble', board.rows)) return;
         if (wouldQualify(pending.score, board.rows, board.config)) {
-          setShowLeaderboard(true);
+          setLeaderboardDue(true);
         }
       });
     }, 3200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoOpenLeaderboard]);
+
+  // Held back while the par replay is playing, then opens when it ends.
+  const [leaderboardDue, setLeaderboardDue] = useState(false);
+  useEffect(() => {
+    if (!leaderboardDue || replay.active) return;
+    setLeaderboardDue(false);
+    setShowLeaderboard(true);
+  }, [leaderboardDue, replay.active]);
 
   // Arrow keys / WASD. Ignored while a modal is open or when typing.
   useEffect(() => {
@@ -253,16 +264,39 @@ function Game({ dateKey }) {
 
         <Board
           model={model}
-          tiles={tiles}
-          lastMove={lastMove}
-          win={win}
+          tiles={replay.active ? replay.tiles : tiles}
+          lastMove={replay.active ? replay.lastMove : lastMove}
+          win={replay.active ? replay.win : win}
           selected={selected}
-          hint={hint}
+          hint={replay.active ? replay.cue : hint}
           reachOf={reachOf}
           gameStatus={gameStatus}
           onDrop={drop}
           onSelect={setSelected}
+          slow={replay.active}
         />
+
+        {replay.active && (
+          <div className={styles.replayBar} role="status">
+            <span className={styles.replayLabel}>
+              {replay.done ? `Par solution: ${replay.total} moves` : `Par solution · move ${replay.step} of ${replay.total}`}
+            </span>
+            <div className={styles.replayActions}>
+              <button type="button" className={styles.replayButton} onClick={replay.start}>
+                <IconReset size={13} /> Replay
+              </button>
+              <button type="button" className={`${styles.replayButton} ${styles.replayDone}`} onClick={replay.stop}>
+                Done
+              </button>
+            </div>
+          </div>
+        )}
+
+        {missedPar && !replay.active && winDismissed && (
+          <button type="button" className={styles.watchParButton} onClick={replay.start}>
+            <IconBulb size={15} /> Watch the {puzzle.par}-move par solution
+          </button>
+        )}
 
         {gameStatus === 'playing' && (
           <p className={styles.hint}>
@@ -273,7 +307,7 @@ function Game({ dateKey }) {
         )}
       </main>
 
-      {gameStatus === 'won' && winReady && !winDismissed && (
+      {gameStatus === 'won' && winReady && !winDismissed && !replay.active && (
         <WinScreen
           puzzle={puzzle}
           puzzleNumber={puzzleNumber}
@@ -286,6 +320,7 @@ function Game({ dateKey }) {
           parPct={parPct}
           onDismiss={() => setWinDismissed(true)}
           onViewLeaderboard={() => setShowLeaderboard(true)}
+          onWatchPar={missedPar ? () => { setWinDismissed(true); replay.start(); } : null}
         />
       )}
 

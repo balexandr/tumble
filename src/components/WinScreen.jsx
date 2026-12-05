@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { IconClose, IconCheckmark, IconShare, IconStar, IconLeaderboard } from './Icons';
+import { IconClose, IconCheckmark, IconShare, IconStar, IconLeaderboard, IconBulb } from './Icons';
 import styles from './WinScreen.module.css';
 import { formatTime, msUntilNextEtMidnight } from '../utils/game';
 import { shareOrCopy } from '../utils/share';
@@ -18,7 +18,7 @@ function pad(n) { return String(n).padStart(2, '0'); }
 
 const TITLES = { 3: 'Perfect', 2: 'Nicely done', 1: 'Solved' };
 
-export default function WinScreen({ puzzle, puzzleNumber, moves, stars, hintsUsed, elapsedSeconds, generateShareText, stats, parPct, onDismiss, onViewLeaderboard }) {
+export default function WinScreen({ puzzle, puzzleNumber, moves, stars, hintsUsed, elapsedSeconds, generateShareText, stats, parPct, onDismiss, onViewLeaderboard, onWatchPar }) {
   const [copied, setCopied] = useState(false);
   const [countdown, setCountdown] = useState(getTimeToMidnight());
   const [showContent, setShowContent] = useState(false);
@@ -110,6 +110,12 @@ export default function WinScreen({ puzzle, puzzleNumber, moves, stars, hintsUse
         >
           {copied ? <><IconCheckmark /> Copied to clipboard</> : <><IconShare /> Share your result</>}
         </button>
+
+        {onWatchPar && (
+          <button className={styles.leaderboardButton} onClick={onWatchPar}>
+            <IconBulb size={16} /> Watch the {puzzle.par}-move par solution
+          </button>
+        )}
 
         <button className={styles.leaderboardButton} onClick={onViewLeaderboard}>
           <IconLeaderboard size={16} /> View today's leaderboard

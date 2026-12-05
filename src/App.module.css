@@ -242,6 +242,63 @@
   line-height: 1.5;
 }
 
+/* ── Par solution replay ──────────────────────── */
+.replayBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: min(100%, 400px);
+  margin: 14px auto 0;
+  padding: 8px 10px 8px 14px;
+  background: var(--surface);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: var(--radius-md);
+}
+
+.replayLabel {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #fbbf24;
+  font-variant-numeric: tabular-nums;
+}
+
+.replayActions { display: flex; gap: 6px; }
+
+.replayButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface-elevated);
+  border-radius: var(--radius-sm);
+}
+
+.replayButton:hover { color: var(--text); background: var(--surface-hover); }
+
+.replayDone { background: var(--accent); color: #fff; }
+.replayDone:hover { background: var(--accent-hover); color: #fff; }
+
+.watchParButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 14px auto 0;
+  padding: 10px 16px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.watchParButton:hover { color: var(--text); background: var(--surface-hover); }
+
 /* ── No puzzle ────────────────────────────────── */
 .noPuzzle {
   flex: 1;

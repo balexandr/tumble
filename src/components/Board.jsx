@@ -7,7 +7,7 @@ const GAP_PX = 6; // keep in sync with --gap in Board.module.css
 
 // Drag a letter along its row or column and drop it on any open cell.
 // Tap a letter to select it: dots show where it can go, tap a dot to move.
-export default function Board({ model, tiles, lastMove, win, selected, hint, reachOf, gameStatus, onDrop, onSelect }) {
+export default function Board({ model, tiles, lastMove, win, selected, hint, reachOf, gameStatus, onDrop, onSelect, slow = false }) {
   const { size, blocks, word } = model;
   const playing = gameStatus === 'playing';
   const drag = useRef(null);
@@ -123,7 +123,7 @@ export default function Board({ model, tiles, lastMove, win, selected, hint, rea
                   '--c': t.c,
                   '--dx': dragging ? `${dragView.dx}px` : '0px',
                   '--dy': dragging ? `${dragView.dy}px` : '0px',
-                  transitionDuration: quick ? '220ms' : '200ms',
+                  transitionDuration: slow ? '420ms' : quick ? '220ms' : '200ms',
                 }}
                 onPointerDown={(e) => startDrag(e, t)}
                 onPointerMove={moveDrag}

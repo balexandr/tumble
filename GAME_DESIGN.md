@@ -125,3 +125,16 @@ slide-the-board puzzle called TILT (same reasoning as Realm avoiding
   leaderboard auto-open) run once per day. Corrupt saves fall back to a
   fresh game. The app remounts on the new puzzle at midnight ET if left
   open; the countdown targets midnight ET; a missed day shows streak 0.
+
+## Par solution replay (2026-12-05)
+
+- User ask: after an over-par win, show the animated least-moves solution.
+- Win card gets "Watch the N-move par solution" (only when moves > par).
+  Also shown under the board after the card is dismissed.
+- Plays the stored `solution` from the opening position (src/hooks/useReplay.js):
+  each step glows the tile + rings its target (hint styling), then slides
+  it (420ms). Bar under the board: "move X of N", Replay, Done. Ends with
+  the winning row lit up. Done returns to the player's own final board.
+- View-only: never touches saved state, moves, stats or leaderboard.
+- The leaderboard auto-open is held back while a replay plays and opens
+  when it ends.

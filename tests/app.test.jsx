@@ -121,4 +121,40 @@ describe('App', () => {
     render(<App />);
     expect(JSON.parse(localStorage.getItem('tumble-stats'))).toMatchObject({ currentStreak: 0, maxStreak: 5 });
   });
+
+  it('replays the par solution after an over-par win', async () => {
+    const p = puzzles[DAY];
+    render(<App />);
+    playSteps(DAY, 1);
+    act(() => { fireEvent.keyDown(window, { key: 'z' }); });
+    playSteps(DAY, p.par);
+    expect(saved()).toMatchObject({ gameStatus: 'won', moves: p.par + 1 });
+    await act(async () => { vi.advanceTimersByTime(1500); });
+
+    const watch = screen.getByText(`Watch the ${p.par}-move par solution`);
+    act(() => { fireEvent.click(watch); });
+    expect(screen.queryByText('Share your result')).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(`move 0 of ${p.par}`);
+
+    // Board starts from the puzzle's opening position.
+    const pos = () => screen.getAllByRole('button', { name: /^Tile / }).map((el) => el.getAttribute('aria-label').match(/row (\d+), column (\d+)/).slice(1).join(','));
+    expect(pos()).toEqual(p.tiles.map(([, r, c]) => `${r + 1},${c + 1}`));
+
+    for (let i = 0; i < 2 * p.par + 2; i++) await act(async () => { vi.advanceTimersByTime(700); });
+    expect(screen.getByRole('status').textContent).toMatch(`Par solution: ${p.par} moves`);
+    // Replay never touches the saved game.
+    expect(saved()).toMatchObject({ gameStatus: 'won', moves: p.par + 1 });
+
+    act(() => { fireEvent.click(screen.getByText('Done')); });
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByText(`Watch the ${p.par}-move par solution`)).toBeTruthy();
+  });
+
+  it('offers no par replay when the win is at par', async () => {
+    render(<App />);
+    playSteps(DAY, puzzles[DAY].par);
+    await act(async () => { vi.advanceTimersByTime(1500); });
+    expect(screen.getByText('Share your result')).toBeTruthy();
+    expect(screen.queryByText(/par solution/)).toBeNull();
+  });
 });
