@@ -18,6 +18,7 @@ import { IconCheckmark, IconShare, IconLeaderboard, IconUndo, IconReset, IconSwi
 import { recordHistory } from './lib/history';
 import { formatTime } from './utils/game';
 import { shareOrCopy } from './utils/share';
+import Presence from './components/Presence';
 
 const HOW_TO_PLAY_KEY = 'tumble-how-to-play-seen';
 const KEY_DIRS = {
@@ -307,7 +308,7 @@ function Game({ dateKey }) {
         )}
       </main>
 
-      {gameStatus === 'won' && winReady && !winDismissed && !replay.active && (
+      <Presence show={gameStatus === 'won' && winReady && !winDismissed && !replay.active}>{() => (
         <WinScreen
           puzzle={puzzle}
           puzzleNumber={puzzleNumber}
@@ -322,17 +323,17 @@ function Game({ dateKey }) {
           onViewLeaderboard={() => setShowLeaderboard(true)}
           onWatchPar={missedPar ? () => { setWinDismissed(true); replay.start(); } : null}
         />
-      )}
+      )}</Presence>
 
-      {showHowToPlay && <HowToPlay onClose={dismissHowToPlay} />}
-      {showStats && <StatsScreen stats={stats} parPct={parPct} onClose={() => setShowStats(false)} />}
-      {showLeaderboard && (
+      <Presence show={showHowToPlay}>{() => <HowToPlay onClose={dismissHowToPlay} />}</Presence>
+      <Presence show={showStats}>{() => <StatsScreen stats={stats} parPct={parPct} onClose={() => setShowStats(false)} />}</Presence>
+      <Presence show={showLeaderboard}>{() => (
         <LeaderboardPanel
           dateKey={dateKey}
           pendingScore={gameStatus === 'won' ? toLeaderboardScore(moves, elapsedSeconds) : null}
           onClose={() => setShowLeaderboard(false)}
         />
-      )}
+      )}</Presence>
 
       {footer}
     </div>

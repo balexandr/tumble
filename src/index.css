@@ -73,3 +73,42 @@ button {
   border: none;
   outline: none;
 }
+
+/* ── Motion (shared across NoodleGames, see noodle_games/MOTION_DESIGN.md) ── */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-sheet: cubic-bezier(0.2, 1.18, 0.4, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+}
+
+/* Modals: <Presence> wraps each `overlay > sheet`. (0,2,0)+ beats module
+   classes, so this replaces each modal's own enter animation. */
+.presence { display: contents; }
+.presence[data-state="open"] > * { animation: nmOverlayIn 200ms var(--ease-out) both; }
+.presence[data-state="open"] > * > * { animation: nmSheetIn 460ms var(--ease-sheet) both; }
+.presence[data-state="closing"] > * { animation: nmOverlayOut 200ms var(--ease-in) both; pointer-events: none; }
+.presence[data-state="closing"] > * > * { animation: nmSheetOut 180ms var(--ease-in) both; }
+
+@keyframes nmOverlayIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nmOverlayOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes nmSheetIn {
+  from { opacity: 0; transform: translateY(24px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes nmSheetOut {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(16px) scale(0.96); }
+}
+
+/* Press: `scale` (not transform) so it stacks with existing transform rules.
+   Boards with their own cell feedback opt out with data-board. */
+:where(button) { transition: scale 0.18s var(--ease-spring); }
+:where(button:not(:disabled)):active { scale: 0.95; transition-duration: 0.06s; }
+:where([data-board]) button:active { scale: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .presence[data-state] > * > * { animation-name: nmOverlayIn; }
+  .presence[data-state="closing"] > * > * { animation-name: nmOverlayOut; }
+  :where(button:not(:disabled)):active { scale: none; }
+}
