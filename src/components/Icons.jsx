@@ -98,9 +98,9 @@ export function IconTrophy({ size = 40, ...props }) {
 export function IconLeaderboard({ size = 20, ...props }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" {...base} strokeWidth="1.8" {...props}>
-      <rect x="9" y="5" width="6" height="15" rx="1" />
-      <rect x="3" y="10" width="6" height="10" rx="1" />
-      <rect x="15" y="13" width="6" height="7" rx="1" />
+      <path d="M8 4h8v5a4 4 0 0 1-8 0V4z" />
+      <path d="M8 6H5.5a2 2 0 0 0 0 4H8M16 6h2.5a2 2 0 0 1 0 4H16" />
+      <path d="M12 13v4M8.5 20h7M10 17h4" />
     </svg>
   );
 }
