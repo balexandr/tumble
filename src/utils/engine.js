@@ -1,6 +1,7 @@
-// Tumble's rules, in one place. Pure functions, no React, so the puzzle
-// generator (scripts/generate-puzzles.mjs) and the game run the exact same
-// slide logic. If these ever diverged, par could be unreachable in-game.
+// Tumble's rules, in one place. Pure functions, no React. The game and
+// scripts/validate.mjs use these directly; the generator's typed-array
+// solver (fastSolve.js) is written separately and cross-checked against
+// them, so par is always reachable in-game.
 //
 // Board model:
 //   size   - board is size x size
@@ -15,37 +16,6 @@ export const DIRS = {
 };
 
 export const key = (r, c) => `${r},${c}`;
-
-// Slide every tile as far as it goes in `dir`. Tiles closest to the leading
-// wall move first, so a tile stops against the one in front of it.
-// Returns { tiles, moved } where each tile also carries `dist` (cells moved).
-export function tilt(tiles, dir, size, blocks) {
-  const [dr, dc] = DIRS[dir];
-  const order = [...tiles].sort((a, b) => {
-    if (dr === 1) return b.r - a.r;
-    if (dr === -1) return a.r - b.r;
-    if (dc === 1) return b.c - a.c;
-    return a.c - b.c;
-  });
-  const taken = new Set();
-  const out = new Map();
-  let moved = false;
-  for (const t of order) {
-    let r = t.r, c = t.c;
-    for (;;) {
-      const nr = r + dr, nc = c + dc;
-      if (nr < 0 || nc < 0 || nr >= size || nc >= size) break;
-      const k = key(nr, nc);
-      if (blocks.has(k) || taken.has(k)) break;
-      r = nr; c = nc;
-    }
-    taken.add(key(r, c));
-    const dist = Math.abs(r - t.r) + Math.abs(c - t.c);
-    if (dist) moved = true;
-    out.set(t.id, { ...t, r, c, dist });
-  }
-  return { tiles: tiles.map((t) => out.get(t.id)), moved };
-}
 
 // Cells a tile can be dropped on: any open cell along its row or column,
 // without passing through a block or another tile. Returns [[r, c], ...].
@@ -94,9 +64,8 @@ export function stateKey(tiles) {
 }
 
 // Plain breadth-first search for the fewest moves (one move = one tile
-// dropped anywhere along its row or column). Exact but
-// only practical for short solutions; used by scripts/validate.mjs to
-// cross-check the A* solvers on small cases.
+// dropped anywhere along its row or column). Exact but only practical for
+// short solutions; the test suite uses it to cross-check the A* solvers.
 export function solveBFS(tiles, word, size, blocks, maxDepth = 6) {
   if (findWin(tiles, word, size)) return { par: 0, path: [] };
   const seen = new Set([stateKey(tiles)]);

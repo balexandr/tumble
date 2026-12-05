@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useGameState } from './hooks/useGameState';
 import { useStats } from './hooks/useStats';
+import { useTodayKey } from './hooks/useTodayKey';
 import Board from './components/Board';
 import WinScreen from './components/WinScreen';
 import HowToPlay from './components/HowToPlay';
@@ -14,6 +15,8 @@ import { toLeaderboardScore } from './utils/leaderboardScore';
 import { fetchTodayBoard, findMyRow, wouldQualify } from './utils/leaderboard';
 import { IconCheckmark, IconShare, IconLeaderboard, IconUndo, IconReset, IconSwipe, IconBulb } from './components/Icons';
 import { recordHistory } from './lib/history';
+import { formatTime } from './utils/game';
+import { shareOrCopy } from './utils/share';
 
 const HOW_TO_PLAY_KEY = 'tumble-how-to-play-seen';
 const KEY_DIRS = {
@@ -21,12 +24,17 @@ const KEY_DIRS = {
   w: 'up', s: 'down', a: 'left', d: 'right',
 };
 
+// Keyed by date: at midnight ET (tab left open) the whole game remounts on
+// the new day's puzzle instead of carrying over yesterday's board.
 export default function App() {
+  const dateKey = useTodayKey();
+  return <Game key={dateKey} dateKey={dateKey} />;
+}
+
+function Game({ dateKey }) {
   const {
     puzzle,
-    dateKey,
     puzzleNumber,
-    initialized,
     model,
     tiles,
     drop,
@@ -46,12 +54,14 @@ export default function App() {
     lastMove,
     win,
     gameStatus,
+    winHandled,
+    markWinHandled,
     elapsedSeconds,
     timerRunning,
     generateShareText,
-  } = useGameState();
+  } = useGameState(dateKey);
 
-  const { stats, parPct, recordGame } = useStats();
+  const { stats, parPct, recordGame } = useStats(dateKey);
 
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [showStats, setShowStats] = useState(false);
@@ -81,19 +91,28 @@ export default function App() {
     try { localStorage.setItem(HOW_TO_PLAY_KEY, '1'); } catch {}
   };
 
+  // Win side effects run once per day: winHandled is persisted with the
+  // game, so reloading a finished game doesn't re-record history, re-set
+  // the share cookie or re-open the leaderboard. The ref covers StrictMode's
+  // double effect run.
+  const [autoOpenLeaderboard, setAutoOpenLeaderboard] = useState(false);
+  const winFired = useRef(false);
   useEffect(() => {
-    if (gameStatus === 'won') {
-      recordGame(dateKey, { moves, par: puzzle.par, seconds: elapsedSeconds });
-      recordTodayShare('tumble', dateKey, generateShareText());
-      recordHistory('tumble', 'won', toLeaderboardScore(moves, elapsedSeconds).scoreDisplay);
-    }
-  }, [gameStatus]);
+    if (gameStatus !== 'won' || winHandled || winFired.current) return;
+    winFired.current = true;
+    markWinHandled();
+    recordGame(dateKey, { moves, par: puzzle.par, seconds: elapsedSeconds });
+    recordTodayShare('tumble', dateKey, generateShareText());
+    recordHistory('tumble', 'won', toLeaderboardScore(moves, elapsedSeconds).scoreDisplay);
+    setAutoOpenLeaderboard(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameStatus, winHandled]);
 
   // Auto-opens the leaderboard (initials prompt included) a beat after
   // a qualifying win, instead of making the player click "today's
   // leaderboard" to find out they made the cut.
   useEffect(() => {
-    if (gameStatus !== 'won') return;
+    if (!autoOpenLeaderboard) return;
     const t = setTimeout(() => {
       const pending = toLeaderboardScore(moves, elapsedSeconds);
       fetchTodayBoard('tumble', dateKey).then((board) => {
@@ -106,7 +125,7 @@ export default function App() {
     }, 3200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameStatus]);
+  }, [autoOpenLeaderboard]);
 
   // Arrow keys / WASD. Ignored while a modal is open or when typing.
   useEffect(() => {
@@ -130,20 +149,7 @@ export default function App() {
 
   const handleShareAll = async () => {
     const text = buildShareAllText(dateKey);
-    if (!text) return;
-    if (navigator.share) {
-      try { await navigator.share({ text }); return; } catch {}
-    }
-    try { await navigator.clipboard.writeText(text); }
-    catch {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.cssText = 'position:fixed;opacity:0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    }
+    if (!text || !(await shareOrCopy(text))) return;
     setShareAllCopied(true);
     setTimeout(() => setShareAllCopied(false), 2500);
   };
@@ -167,15 +173,6 @@ export default function App() {
       <span className={styles.footerCopy}>© {currentYear} NoodleGames.co</span>
     </footer>
   );
-
-  const Logo = () => (
-    <h1 className={styles.logo}>
-      <GameLogo />
-      <span className={styles.logoText}>Tumble</span>
-    </h1>
-  );
-
-  if (!initialized) return null;
 
   if (!puzzle) {
     return (
@@ -307,8 +304,11 @@ export default function App() {
   );
 }
 
-function formatTime(s) {
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+function Logo() {
+  return (
+    <h1 className={styles.logo}>
+      <GameLogo />
+      <span className={styles.logoText}>Tumble</span>
+    </h1>
+  );
 }

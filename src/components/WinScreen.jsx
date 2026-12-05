@@ -1,13 +1,12 @@
 import { useState, useEffect } from 'react';
 import { IconClose, IconCheckmark, IconShare, IconStar, IconLeaderboard } from './Icons';
 import styles from './WinScreen.module.css';
+import { formatTime, msUntilNextEtMidnight } from '../utils/game';
+import { shareOrCopy } from '../utils/share';
 
+// Next puzzle drops at midnight New York time, wherever the player is.
 function getTimeToMidnight() {
-  const now = new Date();
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(0, 0, 0, 0);
-  const diff = tomorrow - now;
+  const diff = msUntilNextEtMidnight();
   return {
     hours: Math.floor(diff / 3600000),
     minutes: Math.floor((diff % 3600000) / 60000),
@@ -16,10 +15,6 @@ function getTimeToMidnight() {
 }
 
 function pad(n) { return String(n).padStart(2, '0'); }
-
-function formatTime(s) {
-  return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
-}
 
 const TITLES = { 3: 'Perfect', 2: 'Nicely done', 1: 'Solved' };
 
@@ -41,19 +36,7 @@ export default function WinScreen({ puzzle, puzzleNumber, moves, stars, hintsUse
   const shareText = generateShareText();
 
   const handleShare = async () => {
-    if (navigator.share) {
-      try { await navigator.share({ text: shareText }); return; } catch {}
-    }
-    try { await navigator.clipboard.writeText(shareText); }
-    catch {
-      const ta = document.createElement('textarea');
-      ta.value = shareText;
-      ta.style.cssText = 'position:fixed;opacity:0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    }
+    if (!(await shareOrCopy(shareText))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };

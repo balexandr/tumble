@@ -39,7 +39,7 @@ slide-the-board puzzle called TILT (same reasoning as Realm avoiding
 - Moves vs par. Par = the true minimum move count, computed by BFS in the
   generator (never hand-asserted, same lesson as Mirror).
 - Stars: 3 = par, 2 = par+1 to par+3, 1 = any solve.
-- Undo does not refund a move (counter counts every tilt made), otherwise
+- Undo does not refund a move (counter counts every move made), otherwise
   undo-spam trivially hits par.
 - Daily leaderboard: fewest moves asc, tiebreak solve time asc.
 - Timer starts on first move, not page load (same as Realm).
@@ -76,6 +76,8 @@ slide-the-board puzzle called TILT (same reasoning as Realm avoiding
   cross-checked against plain BFS on 300 small boards with 0 mismatches.
   scripts/validate.mjs replays every stored solution and re-solves every
   puzzle with engine.js. Full 485-day generation takes under a minute.
+  `npm test` also cross-checks engine.solve, fastSolve and plain BFS
+  (engine.js solveBFS) on small random boards.
 
 ## Suite conventions (same as siblings)
 
@@ -84,7 +86,9 @@ slide-the-board puzzle called TILT (same reasoning as Realm avoiding
   footer, shareAll.js roster, text-message share, unique SVG icon in the
   hub's style, saved-initials daily leaderboard.
 - Accent: red #ef4444 (unused by any live game).
-- Share text: `Tumble #N 🔻 7 moves (par 6) ⭐⭐` plus noodlegames.co.
+- Share text: `Tumble #N ⭐⭐☆` then `7 moves (par 6) • 01:23 • 💡1`
+  (hint count only if hints were used). See buildShareText in
+  src/utils/game.js.
 
 ## Repo plan
 
@@ -116,3 +120,8 @@ slide-the-board puzzle called TILT (same reasoning as Realm avoiding
   H hint; Esc deselects; Z/Backspace undo.
 - Stats: played, at-par %, streak, star breakdown.
 - Leaderboard row: 'tumble', score = moves asc, tiebreak = seconds asc.
+- Saved state (2026-12-04 fixes): also stores the active hint (survives
+  reload) and `winHandled`, so win side effects (history, share-all cookie,
+  leaderboard auto-open) run once per day. Corrupt saves fall back to a
+  fresh game. The app remounts on the new puzzle at midnight ET if left
+  open; the countdown targets midnight ET; a missed day shows streak 0.

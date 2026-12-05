@@ -267,3 +267,10 @@
   color: var(--text-secondary);
   letter-spacing: 0.05em;
 }
+
+/* Keyframes live here, not in index.css: CSS Modules rename animation
+   names, so a global @keyframes would never match. */
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(30px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}

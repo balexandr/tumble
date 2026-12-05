@@ -142,3 +142,15 @@
 
 .doneButton:hover { background: var(--accent-hover); }
 .doneButton:active { transform: scale(0.98); }
+
+/* Keyframes live here, not in index.css: CSS Modules rename animation
+   names, so a global @keyframes would never match. */
+@keyframes fadeInOverlay {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(30px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
