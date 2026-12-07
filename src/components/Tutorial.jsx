@@ -23,11 +23,10 @@ export default function Tutorial({ cards, onClose, cta = "Let's play" }) {
     const onKey = (e) => {
       if (e.key === 'ArrowRight') go(Math.min(index + 1, cards.length - 1));
       else if (e.key === 'ArrowLeft') go(Math.max(index - 1, 0));
-      else if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [index, cards.length, onClose]);
+  }, [index, cards.length]);
 
   return (
     <div className={styles.overlay} onClick={onClose}>
@@ -38,7 +37,14 @@ export default function Tutorial({ cards, onClose, cta = "Let's play" }) {
           </svg>
         </button>
 
-        <div className={styles.track} ref={track} onScroll={onScroll}>
+        <div
+          className={styles.track}
+          ref={track}
+          onScroll={onScroll}
+          tabIndex={0}
+          role="group"
+          aria-label={`How to play, card ${index + 1} of ${cards.length}. Swipe or use the arrow keys.`}
+        >
           {cards.map((card, n) => (
             <section key={n} className={styles.card} aria-hidden={n !== index}>
               <div className={styles.stage} key={n === index ? 'on' : 'off'}>{card.demo}</div>

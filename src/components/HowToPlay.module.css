@@ -40,7 +40,7 @@
 @keyframes slide {
   0%, 22% { transform: translate(calc(var(--from) * var(--step)), calc(var(--r) * var(--step))); }
   36%, 44% { transform: translate(calc(var(--to) * var(--step)), calc(var(--r) * var(--step))); background: var(--tile); color: var(--tile-ink); }
-  50%, 86% { transform: translate(calc(var(--to) * var(--step)), calc(var(--r) * var(--step))); background: var(--accent); color: #fff; box-shadow: 0 3px 0 #b91c1c; }
+  50%, 86% { transform: translate(calc(var(--to) * var(--step)), calc(var(--r) * var(--step))); background: var(--accent); color: var(--on-accent); box-shadow: 0 3px 0 #b91c1c; }
   94%, 100% { transform: translate(calc(var(--from) * var(--step)), calc(var(--r) * var(--step))); }
 }
 
@@ -66,7 +66,7 @@
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border);
 }
-.statLabel { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); }
+.statLabel { font-size: 0.7rem; font-weight: 600; color: var(--text-secondary); }
 .digits {
   height: 2rem;
   overflow: hidden;

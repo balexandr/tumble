@@ -86,7 +86,7 @@
 .submitBtn {
   padding: 9px 20px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 0.85rem;
   font-weight: 700;
   border-radius: var(--radius-md);

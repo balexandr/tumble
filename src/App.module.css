@@ -133,7 +133,7 @@
 .targetChipDone {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 /* ── Status bar ───────────────────────────────── */
@@ -277,7 +277,7 @@
 
 .replayButton:hover { color: var(--text); background: var(--surface-hover); }
 
-.replayDone { background: var(--accent); color: #fff; }
+.replayDone { background: var(--accent); color: var(--on-accent); }
 .replayDone:hover { background: var(--accent-hover); color: #fff; }
 
 .watchParButton {

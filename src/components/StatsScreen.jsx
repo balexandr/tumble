@@ -34,7 +34,7 @@ export default function StatsScreen({ stats, parPct, onClose }) {
           <p className={styles.distTitle}>Stars</p>
           {[3, 2, 1].map((n) => (
             <div key={n} className={styles.distRow}>
-              <span className={styles.distStars} aria-label={`${n} stars`}>
+              <span className={styles.distStars} role="img" aria-label={`${n} ${n === 1 ? 'star' : 'stars'}`}>
                 {[0, 1, 2].map((i) => <IconStar key={i} size={12} filled={i < n} />)}
               </span>
               <div className={styles.distTrack}>
