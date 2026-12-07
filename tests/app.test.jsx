@@ -133,6 +133,8 @@ describe('App', () => {
 
     const watch = screen.getByText(`Watch the ${p.par}-move par solution`);
     act(() => { fireEvent.click(watch); });
+    // The result card plays its exit animation before it unmounts.
+    act(() => { vi.advanceTimersByTime(300); });
     expect(screen.queryByText('Share your result')).toBeNull();
     expect(screen.getByRole('status').textContent).toMatch(`move 0 of ${p.par}`);
 
