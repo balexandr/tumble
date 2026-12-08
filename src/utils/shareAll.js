@@ -25,6 +25,7 @@ const GAMES = [
   { id: 'sway', label: 'Sway' },
   { id: 'tumble', label: 'Tumble' },
   { id: 'taper', label: 'Taper' },
+  { id: 'splice', label: 'Splice' },
 ];
 
 const KEY_PREFIX = 'noodle-share-';
