@@ -26,7 +26,7 @@ export function useGameState(dateKey) {
   const [gameStatus, setGameStatus] = useState(() => saved?.gameStatus || 'playing');
   const [winHandled, setWinHandled] = useState(() => saved?.winHandled || false); // win side effects already ran
   const [elapsedSeconds, setElapsedSeconds] = useState(() => saved?.elapsedSeconds || 0);
-  const [timerRunning, setTimerRunning] = useState(() => !!saved && saved.gameStatus !== 'won' && saved.moves > 0);
+  const [timerRunning, setTimerRunning] = useState(() => !!puzzle && saved?.gameStatus !== 'won'); // runs from page open
 
   const elapsedRef = useRef(elapsedSeconds);
   const nRef = useRef(0);

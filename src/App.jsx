@@ -60,7 +60,6 @@ function Game({ dateKey }) {
     winHandled,
     markWinHandled,
     elapsedSeconds,
-    timerRunning,
     generateShareText,
   } = useGameState(dateKey);
 
@@ -248,7 +247,7 @@ function Game({ dateKey }) {
           </div>
           <div className={`${styles.stat} ${styles.statDivided}`}>
             <span className={styles.statLabel}>Time</span>
-            <span className={`${styles.statValue} ${styles.timeValue} ${!timerRunning && gameStatus === 'playing' && moves > 0 ? styles.timerPaused : ''}`}>
+            <span className={`${styles.statValue} ${styles.timeValue}`}>
               {formatTime(elapsedSeconds)}
             </span>
           </div>

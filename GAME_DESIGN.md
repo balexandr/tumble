@@ -42,7 +42,7 @@ slide-the-board puzzle called TILT (same reasoning as Realm avoiding
 - Undo does not refund a move (counter counts every move made), otherwise
   undo-spam trivially hits par.
 - Daily leaderboard: fewest moves asc, tiebreak solve time asc.
-- Timer starts on first move, not page load (same as Realm).
+- Timer starts on page load (changed 2026-12-08; was first move).
 - No fail state.
 
 ## Puzzle generation (scripts/generate-puzzles.mjs)

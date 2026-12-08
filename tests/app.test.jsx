@@ -55,6 +55,13 @@ afterEach(() => {
 });
 
 describe('App', () => {
+  it('starts the timer on page open, before any move', () => {
+    render(<App />);
+    expect(statValue('Moves')).toBe('0');
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect(statValue('Time')).toBe('00:03');
+  });
+
   it('rolls over to the new puzzle at midnight ET with the tab open', () => {
     render(<App />);
     expect(screen.getByText('#8')).toBeTruthy();
