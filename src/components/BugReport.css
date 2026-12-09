@@ -1,0 +1,118 @@
+/* Shared NoodleGames bug report form. Keep identical across every repo. */
+.nbug {
+  --nbug-text: rgba(255, 255, 255, 0.85);
+  --nbug-dim: rgba(255, 255, 255, 0.45);
+  --nbug-field: rgba(255, 255, 255, 0.06);
+  --nbug-border: rgba(255, 255, 255, 0.14);
+  --nbug-accent: #ff6b35;
+  --nbug-on-accent: #1a1a2e;
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.nbug--light {
+  --nbug-text: #1a1a2e;
+  --nbug-dim: #6b7280;
+  --nbug-field: #fff;
+  --nbug-border: #e5e7eb;
+}
+
+.nbug__toggle {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  font: inherit;
+  font-size: 0.72rem;
+  color: var(--nbug-dim);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.nbug__toggle:hover { opacity: 0.8; }
+
+/* Slide open: animate the grid row from 0fr to 1fr. */
+.nbug__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  width: 100%;
+  opacity: 0;
+  transition: grid-template-rows 0.3s ease, opacity 0.25s ease;
+}
+
+.nbug__panel--open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.nbug__inner { overflow: hidden; }
+
+.nbug__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 2px 4px;
+  text-align: left;
+}
+
+.nbug__label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--nbug-text);
+}
+
+.nbug__field {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--nbug-border);
+  border-radius: 10px;
+  background: var(--nbug-field);
+  color: var(--nbug-text);
+  font: inherit;
+  font-size: 16px; /* 16px stops iOS zooming in on focus */
+}
+
+.nbug__field::placeholder { color: var(--nbug-dim); }
+.nbug__field:focus { outline: 2px solid var(--nbug-accent); outline-offset: 1px; }
+.nbug__text { resize: vertical; min-height: 72px; }
+
+.nbug__honey {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.nbug__send {
+  align-self: flex-end;
+  padding: 7px 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--nbug-accent);
+  color: var(--nbug-on-accent);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nbug__send:disabled { opacity: 0.45; cursor: default; }
+
+.nbug__error, .nbug__thanks {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.nbug__error { color: #f87171; }
+.nbug__thanks { padding: 10px 0 4px; color: var(--nbug-text); text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nbug__panel { transition: none; }
+}

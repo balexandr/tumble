@@ -20,6 +20,7 @@ import { formatTime } from './utils/game';
 import { shareOrCopy } from './utils/share';
 import Presence from './components/Presence';
 import { haptic } from './utils/haptics';
+import BugReport from './components/BugReport';
 
 const HOW_TO_PLAY_KEY = 'tumble-how-to-play-seen';
 const KEY_DIRS = {
@@ -182,6 +183,7 @@ function Game({ dateKey }) {
             : <><IconShare size={13} /> Share all completed ({shareAllCount}/{TOTAL_GAMES})</>}
         </button>
       )}
+      <BugReport game="Tumble" />
       <a href="https://noodlegames.co/privacy" target="_blank" rel="noopener noreferrer" className={styles.footerPrivacy}>Privacy Policy</a>
       <span className={styles.footerCopy}>© {currentYear} NoodleGames.co</span>
     </footer>
