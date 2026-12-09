@@ -70,9 +70,12 @@ export default function BugReport({ game, theme = 'dark' }) {
 
   return (
     <div className={`nbug nbug--${theme}`}>
-      <button type="button" className="nbug__toggle" onClick={toggle} aria-expanded={open} aria-controls="nbug-panel">
-        {open ? 'Close' : 'Report a bug'}
-      </button>
+      {/* Once sent, only the thanks message shows: no Close link. */}
+      {status !== 'sent' && (
+        <button type="button" className="nbug__toggle" onClick={toggle} aria-expanded={open} aria-controls="nbug-panel">
+          {open ? 'Close' : 'Report a bug'}
+        </button>
+      )}
       <div id="nbug-panel" className={`nbug__panel ${open ? 'nbug__panel--open' : ''}`} ref={panelRef}>
         <div className="nbug__inner">
           {status === 'sent' ? (
