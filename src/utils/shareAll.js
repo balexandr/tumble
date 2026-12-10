@@ -88,6 +88,19 @@ export function getCompletedTodayCount(dateKey) {
   return GAMES.reduce((count, { id }) => (readTodayEntry(id, dateKey) ? count + 1 : count), 0);
 }
 
+// Next game in roster order (wrapping, after `currentId`) not finished
+// today, for the result screen's "Play next" button. null when all done.
+export function nextUnfinished(dateKey, currentId) {
+  const start = GAMES.findIndex(({ id }) => id === currentId);
+  for (let i = 1; i <= GAMES.length; i++) {
+    const g = GAMES[(start + i) % GAMES.length];
+    if (g.id !== currentId && !readTodayEntry(g.id, dateKey)) {
+      return { id: g.id, label: g.label, url: `https://${g.id}.noodlegames.co` };
+    }
+  }
+  return null;
+}
+
 export function buildShareAllText(dateKey) {
   const entries = GAMES.map(({ id }) => readTodayEntry(id, dateKey)).filter(Boolean);
   if (entries.length === 0) return '';

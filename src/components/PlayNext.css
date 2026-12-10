@@ -1,0 +1,31 @@
+.play-next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  align-self: center;
+  margin: 12px auto 4px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--accent, #ff6b35);
+  color: #1a1a2e;
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-decoration: none;
+  transition: transform 0.15s, opacity 0.15s;
+}
+
+.play-next:hover { opacity: 0.9; }
+.play-next:active { transform: scale(0.96); }
+
+.play-next--done {
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  opacity: 0.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play-next { transition: none; }
+  .play-next:active { transform: none; }
+}
