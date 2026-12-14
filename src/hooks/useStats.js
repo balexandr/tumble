@@ -1,5 +1,6 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { starsFor, addDays } from '../utils/game';
+import { syncStats, mergeStats } from '../lib/statsSync';
 
 const STATS_KEY = 'tumble-stats';
 
@@ -75,6 +76,21 @@ export function useStats(todayKey) {
     if (current !== loaded) saveStats(current);
     return current;
   });
+
+  // Signed in: fold in this game's account history so streaks follow the
+  // player across devices (hub STATS_SYNC_DESIGN.md).
+  useEffect(() => {
+    let live = true;
+    syncStats('tumble').then((server) => {
+      if (!live || !server) return;
+      setStats((prev) => {
+        const next = mergeStats(prev, server);
+        if (next !== prev) saveStats(next);
+        return next;
+      });
+    });
+    return () => { live = false; };
+  }, []);
 
   const recordGame = useCallback((dateKey, result) => {
     setStats((prev) => {

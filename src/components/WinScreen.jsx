@@ -92,7 +92,7 @@ export default function WinScreen({ puzzle, puzzleNumber, moves, stars, hintsUse
           </div>
           <div className={styles.statItem}>
             <span className={styles.statValue}>{stats.maxStreak}</span>
-            <span className={styles.statLabel}>Best</span>
+            <span className={styles.statLabel}>Best streak</span>
           </div>
         </div>
 
