@@ -17,9 +17,12 @@ export function useShareAllCard(dateKey, count) {
   useEffect(() => {
     fileRef.current = null;
     if (!count || typeof navigator === 'undefined' || !navigator.canShare) return undefined;
+    // Picture only for a full day (every game done); anything less shares as text.
+    const tiles = shareAllTiles(dateKey);
+    if (!tiles.every((t) => t.text)) return undefined;
     let live = true;
     import('./shareCard')
-      .then(({ drawShareCard }) => drawShareCard({ tiles: shareAllTiles(dateKey), dateLabel: dateLabel(dateKey) }))
+      .then(({ drawShareCard }) => drawShareCard({ tiles, dateLabel: dateLabel(dateKey) }))
       .then((blob) => {
         if (!live || !blob) return;
         const file = new File([blob], `noodlegames-${dateKey}.png`, { type: 'image/png' });
