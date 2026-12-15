@@ -27,6 +27,32 @@ export function refHost(referrer, currentHost) {
   }
 }
 
+// Anonymous device id shared by every *.noodlegames.co site, so one phone
+// counts once no matter how often its IP changes (iCloud Private Relay,
+// cellular). Random, not tied to anything else.
+const VID_COOKIE = 'noodle-vid'
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+export function readVid(cookieString) {
+  const m = cookieString.match(/(?:^|;\s*)noodle-vid=([^;]*)/)
+  const v = m ? decodeURIComponent(m[1]) : null
+  return v && UUID_RE.test(v) ? v : null
+}
+
+export function visitorId() {
+  try {
+    let id = readVid(document.cookie)
+    if (!id) id = crypto.randomUUID()
+    const domain = location.hostname.endsWith('noodlegames.co') ? '; domain=.noodlegames.co' : ''
+    const secure = location.protocol === 'https:' ? '; secure' : ''
+    // Re-set every visit so the expiry keeps rolling forward.
+    document.cookie = `${VID_COOKIE}=${id}; max-age=34560000; path=/; samesite=lax${domain}${secure}`
+    return id
+  } catch {
+    return null
+  }
+}
+
 export function logVisit(site, client = supabase) {
   try {
     if (!client) return
@@ -34,7 +60,7 @@ export function logVisit(site, client = supabase) {
     let stored = null
     try { stored = localStorage.getItem(KEY) } catch { /* blocked storage */ }
     if (!shouldLog(location.hostname, stored, today)) return
-    client.rpc('log_visit', { p_site: site, p_ref: refHost(document.referrer, location.hostname) }).then(({ error }) => {
+    client.rpc('log_visit', { p_site: site, p_ref: refHost(document.referrer, location.hostname), p_vid: visitorId() }).then(({ error }) => {
       if (error) return
       try { localStorage.setItem(KEY, today) } catch { /* blocked storage */ }
     }, () => {})
