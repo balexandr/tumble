@@ -109,13 +109,3 @@ export function buildShareAllText(dateKey) {
 }
 
 export const TOTAL_GAMES = GAMES.length;
-
-// Every game in roster order with today's share text (or null), for the
-// Share all picture (useShareAllCard.js). Ids match the hub's icon keys.
-export function shareAllTiles(dateKey) {
-  return GAMES.map(({ id, label }) => ({
-    id: id === 'chainlink' ? 'chain-link' : id,
-    title: label,
-    text: readTodayEntry(id, dateKey),
-  }));
-}
