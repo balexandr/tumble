@@ -22,7 +22,7 @@ const GAMES = [
   { id: 'hunch', label: 'Hunch' },
   { id: 'realm', label: 'Realm' },
   { id: 'tandem', label: 'Tandem' },
-  { id: 'sway', label: 'Sway' },
+  { id: 'roam', label: 'Roam' },
   { id: 'tumble', label: 'Tumble' },
   { id: 'taper', label: 'Taper' },
   { id: 'splice', label: 'Splice' },
